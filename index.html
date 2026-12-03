@@ -103,7 +103,7 @@
       </div>
     </div>
     <div class="row" style="margin-top:10px">
-      <label class="ctl">Høyde (moh) <input type="number" id="elev" step="10"></label>
+      <label class="ctl">Høyde (moh) <input type="number" id="elev" step="any"></label>
       <span class="row" id="modelChecks" style="gap:12px"></span>
       <button class="btn" id="refresh">Oppdater</button>
       <label class="ctl"><input type="checkbox" id="perModel"> Vis hver modell</label>
@@ -198,7 +198,7 @@ const THRESH = [
 ];
 const DEFAULT_LOCS = [
   { id:'bogneset', name:'Bogneset', lat:62.4555, lon:6.2506, elev:10 },
-  { id:'almaslia', name:'Almåslia', lat:62.3958, lon:7.1972, elev:480 },
+  { id:'almaslia', name:'Almåslia', lat:62.3958, lon:7.1972, elev:389.2 },
 ];
 const DOW = ['søn','man','tir','ons','tor','fre','lør'];
 
@@ -209,6 +209,8 @@ const store = {
 };
 
 let locs = store.get('snosjanse.locs', null) || DEFAULT_LOCS.map(l => ({...l}));
+// Almåslia hadde 480 moh som standard før; oppdater lagrede steder som fortsatt har den gamle standardverdien
+{ const a = locs.find(l => l.id === 'almaslia'); if (a && a.elev === 480){ a.elev = 389.2; store.set('snosjanse.locs', locs); } }
 const st = {
   locId: (location.hash || '').slice(1) || store.get('snosjanse.loc', locs[0].id),
   mode: store.get('snosjanse.mode', 'cum'),
@@ -908,7 +910,7 @@ $('addCancel').onclick = () => { $('addPanel').classList.remove('open'); $('addR
 $('elev').onchange = () => {
   const v = $('elev').value.trim();
   const loc = curLoc();
-  loc.elev = v === '' ? null : Math.round(+v);
+  loc.elev = v === '' || !Number.isFinite(+v) ? null : Math.round(+v * 10) / 10;
   store.set('snosjanse.locs', locs);
   refresh();
 };
