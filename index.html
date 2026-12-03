@@ -182,7 +182,7 @@ const SM = {
   cfr: 0.05,         // gjenfrysingskoeffisient (HBV)
   cwh: 0.10,         // vannholdekapasitet, andel av SWE (HBV)
   // Setning (Anderson 1976 / SNOW-17)
-  c1: 0.026, c2: 21, c3: 0.005, c4: 0.10, cx: 23, rhoD: 0.15, rhoMax: 0.55,
+  c1: 0.026, c2: 21, c3: 0.005, c4: 0.10, c5: 2, cx: 23, rhoD: 0.15, rhoMax: 0.55,
   maxLayers: 20,
   initRho: 250,      // kg/m³, brukes bare hvis innkjøringen feiler og modellens snødybde brukes som start
 };
@@ -386,7 +386,7 @@ function stepPack(p, time, T, RH, P, U){
     const rho = l.swe / l.d / 1000;              // g/cm³
     const W = (above + l.swe / 2) / 10;          // cm vannekvivalent over midten av laget
     let rate = SM.c1 * W * Math.exp(0.08 * p.Tp - SM.c2 * rho);
-    rate += SM.c3 * Math.exp(SM.c4 * p.Tp) * (rho > SM.rhoD ? Math.exp(-46 * (rho - SM.rhoD)) : 1) * (wet ? SM.cx : 1);
+    rate += SM.c3 * Math.exp(SM.c4 * p.Tp) * (rho > SM.rhoD ? Math.exp(-SM.cx * (rho - SM.rhoD)) : 1) * (wet ? SM.c5 : 1);
     l.d = Math.max(l.d / (1 + rate), l.swe / (SM.rhoMax * 1000));
     l.age++;
     above += l.swe;

@@ -32,7 +32,7 @@ Funn:
 P(snø) = 1 / (1 + exp(−10,04 + 1,41·T + 0,09·RH))      T i °C, RH i %
 ```
 
-Koeffisientene er hentet fra sekundærkilder som bruker modellen (Frontiers in Earth Science 2020, doi 10.3389/feart.2020.00186; SnowModel-varianter). Hvis RH mangler, brukes en logistisk kurve med samme helning rundt +1,0 °C.
+Koeffisientene står i tilleggsmaterialet til artikkelen (Supplementary Table 2), som ikke var tilgjengelig. De er hentet fra sekundærkilder som bruker modellen (Frontiers in Earth Science 2020, doi 10.3389/feart.2020.00186; SnowModel-varianter). Artikkelen selv (lest via PMC) bekrefter at den bivariate modellen var best, med minst 68,7 % treff nær 0–4 °C mot 60,7 % for modellen med bare temperatur. Hvis RH mangler, brukes en logistisk kurve med samme helning rundt +1,0 °C.
 
 ## 2. Hvor mange cm blir det (nysnøtetthet / snø-vann-forhold)
 
@@ -48,7 +48,7 @@ Koeffisientene er hentet fra sekundærkilder som bruker modellen (Frontiers in E
 ρ_ny = max(50, 109 + 6·(T − 0 °C) + 26·√U)   kg/m³,  U = vind i 10 m (m/s)
 ```
 
-T over 0 °C settes til 0. Gir omtrent 2 cm/mm for kald snø i stille vær og 0,6 cm/mm for mild, vindpakket snø, mot fast 1 cm/mm før.
+T over 0 °C settes til 0. Koeffisientene er kontrollert mot Vionnet mfl. (2012), side 777: aρ = 109 kg/m³, bρ = 6 kg/m³/K, cρ = 26 kg m⁻⁷ᐟ² s⁻¹ᐟ², minst 50 kg/m³. Gir omtrent 2 cm/mm for kald snø i stille vær og 0,6 cm/mm for mild, vindpakket snø, mot fast 1 cm/mm før.
 
 ## 3. Snødybde over tid: setning, smelting og regn på snø
 
@@ -73,13 +73,13 @@ Funn:
 | Gjenfrysing | CFR·k·(0 − T) (HBV) | CFR = 0,05 |
 | Vannholdekapasitet | Fritt vann ≤ CWH·SWE, overskudd renner ut (HBV) | CWH = 0,10 |
 | Overlagring | (1/ρ)dρ/dt = c1·W·exp(0,08·Ts − c2·ρ) | c1 = 0,026 cm⁻¹h⁻¹, c2 = 21 cm³/g |
-| Omdanning | c3·exp(c4·Ts)·exp(−46(ρ − ρd)), ×cx for våt snø | c3 = 0,005 h⁻¹, c4 = 0,10 °C⁻¹, cx = 23, ρd = 0,15 g/cm³ |
+| Omdanning | c3·c5·exp(c4·Ts − cx·(ρ − ρd)) (siste ledd bare når ρ > ρd) | c3 = 0,005 h⁻¹, c4 = 0,10 °C⁻¹, cx = 23, ρd = 0,15 g/cm³, c5 = 2 for våt snø (1 for tørr) |
 | Maks tetthet | 550 kg/m³ | – |
 | Snøtemperatur Ts | min(T_luft, 0), med ett døgns treghet | – |
 
-Setningskonstantene er standardverdiene i SNOW-17 (Anderson 2006). De kunne ikke kontrolleres mot primærkilden i denne runden, så de bør sjekkes hvis modellen skal kalibreres. Sesongvariasjonen i graddøgnsfaktoren er et eget valg innenfor området Hock (2003) oppgir, i samme ånd som seNorge. Den er ikke kalibrert.
+Setningskonstantene er kontrollert mot SNOW-17-dokumentasjonen (Anderson 2006, ligning 14). Dette er dagens verdier, kalibrert mot flere stasjoner (blant annet SnowMIP, Alaska og Stampede Pass) fordi de opprinnelige verdiene fra 1976 (c1 = 0,01, c3 = 0,01, c4 = 0,04, cx = 46) overvurderte dype snødekker. Dokumentasjonen skriver at c5 = 0 for tørr snø, men c3 er definert som «settling rate at 0 °C», så her brukes 1 for tørr snø. Sesongvariasjonen i graddøgnsfaktoren er et eget valg innenfor området Hock (2003) oppgir, i samme ånd som seNorge. Den er ikke kalibrert.
 
-Kontroll med syntetiske data: 50 mm nysnø ved −5 °C blir ca. 41 cm og setter seg til ca. 24 cm (210 kg/m³) etter 10 døgn. Ved +5 °C i april smelter ca. 20 mm SWE per døgn. Begge tallene ligger innenfor det litteraturen rapporterer.
+Kontroll med syntetiske data: 50 mm nysnø ved −5 °C blir ca. 41 cm og setter seg til ca. 23 cm (225 kg/m³) etter 10 døgn. Ved +5 °C i april smelter ca. 20 mm SWE per døgn. Begge tallene ligger innenfor det litteraturen rapporterer.
 
 ## 4. Snødekket ved start (innkjøring)
 
