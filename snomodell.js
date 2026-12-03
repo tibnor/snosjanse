@@ -41,8 +41,8 @@ function packFromDepth(cm){
   if (cm > 0){ const d = cm / 100; p.L.push({ swe: d * SM.initRho, d, age: 999 }); }
   return p;
 }
-// Ett timesteg. Returnerer nysnø (cm) som falt denne timen.
-function stepPack(p, time, T, RH, P, U){
+// Ett tidssteg på dt timer (P = nedbør i steget). Returnerer nysnø (cm) som falt i steget.
+function stepPack(p, time, T, RH, P, U, dt = 1){
   P = (P != null && P > 0) ? P : 0;
   const fs = snowFrac(T, RH);
   const sn = P * fs, rain = P - sn;
@@ -57,10 +57,10 @@ function stepPack(p, time, T, RH, P, U){
   }
   if (!p.L.length){ p.liq = 0; p.Tp = 0; return newCm; }
 
-  p.Tp += (Math.min(T, 0) - p.Tp) / 24;        // treg snøtemperatur
+  p.Tp += (Math.min(T, 0) - p.Tp) * Math.min(1, dt / 24);   // treg snøtemperatur
   const k = ddf(time);
   // smelting fra toppen (inkl. varme fra regn)
-  let melt = T > SM.tMelt ? k * (T - SM.tMelt) / 24 : 0;
+  let melt = T > SM.tMelt ? k * (T - SM.tMelt) * dt / 24 : 0;
   if (rain > 0 && T > 0) melt += rain * T * 4.18 / 334;
   for (let i = p.L.length - 1; i >= 0 && melt > 0; i--){
     const l = p.L[i];
@@ -72,7 +72,7 @@ function stepPack(p, time, T, RH, P, U){
   p.liq += rain;
   // gjenfrysing
   if (T < SM.tMelt && p.liq > 0){
-    const r = Math.min(p.liq, SM.cfr * k * (SM.tMelt - T) / 24);
+    const r = Math.min(p.liq, SM.cfr * k * (SM.tMelt - T) * dt / 24);
     p.liq -= r; p.L[p.L.length - 1].swe += r;
   }
   const swe = packSWE(p);
@@ -86,8 +86,8 @@ function stepPack(p, time, T, RH, P, U){
     const W = (above + l.swe / 2) / 10;          // cm vannekvivalent over midten av laget
     let rate = SM.c1 * W * Math.exp(0.08 * p.Tp - SM.c2 * rho);
     rate += SM.c3 * Math.exp(SM.c4 * p.Tp) * (rho > SM.rhoD ? Math.exp(-SM.cx * (rho - SM.rhoD)) : 1) * (wet ? SM.c5 : 1);
-    l.d = Math.max(l.d / (1 + rate), l.swe / (SM.rhoMax * 1000));
-    l.age++;
+    l.d = Math.max(l.d / (1 + rate * dt), l.swe / (SM.rhoMax * 1000));
+    l.age += dt;
     above += l.swe;
   }
   // slå sammen de nederste lagene ved behov

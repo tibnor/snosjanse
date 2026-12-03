@@ -88,9 +88,42 @@ Ensembleprognosene starter i dag, men snødybden avhenger av hele sesongen før.
 1. Open-Meteos vanlige prognose-API med `past_days=92`.
 2. Modellenes egen snødybde ved start, med antatt tetthet 250 kg/m³.
 
-## 5. Klima og påske (klima.html)
+## 5. Lenger frem: EC46, SEAS5 og tidligere vintre
 
-Samme snømodell (nå i `snomodell.js`, delt med prognosesiden) kjøres sesong for sesong, 1. september–30. juni, med bart underlag 1. september. Koden ligger i `klima-kjerne.js`.
+Treffsikkerheten for enkeltdøgn forsvinner etter omtrent 2 uker. Snødekket husker likevel hele vinteren, så sannsynligheten for snødybde senere i sesongen avhenger mye av hvor mye snø som ligger nå og av vanlig vintervær. Siden bruker tre kilder for å se lenger frem:
+
+1. **ECMWF EC46** (utvidet prognose, 51 medlemmer, 46 døgn, 6 timer): brukes i hovedvisningen på dager etter at ECMWF IFS ensemble slutter.
+2. **ECMWF SEAS5** (sesongprognose, 51 medlemmer, ca. 7 måneder, 6 timer): snømodellen kjøres fra dagens simulerte snødekke og ut sesongen.
+3. **Tidligere vintre** (*Ensemble Streamflow Prediction*, ESP; Day 1985, brukt operasjonelt av blant andre NWS og NVE): snømodellen kjøres fra dagens snødekke med timesdata fra ERA5 for de samme kalenderdatoene i hver av de 35 siste vintrene. Det viser hva et vanlig år gir fra dagens utgangspunkt.
+
+Sammenligningen mellom SEAS5 og tidligere vintre viser om sesongprognosen tilfører noe. Treffsikkerheten til sesongprognoser i Nord-Europa er lav, litt bedre for vintertemperatur (NAO) enn for nedbør. Når SEAS5 ligger tett på tidligere vintre, er det det ærlige svaret.
+
+### Biaskorreksjon av EC46 og SEAS5
+
+Open-Meteos sesong-API høydejusterer ikke dataene (elevation-parameteret har ingen effekt), og SEAS5 har grove ruter. Målt 3. desember 2026, som snitt av ensemblene sammenlignet med det høydejusterte ECMWF IFS-ensemblet:
+
+| Sted | SEAS5 − ECMWF ENS, døgn 1–3 | Døgn 8–14 | Nedbør over 14 døgn (SEAS5 / ENS) | EC46 − ENS, døgn 1–7 |
+|---|---|---|---|---|
+| Bogneset, 10 moh | −7,1 °C | −4,6 °C | 73 / 149 mm | −1,1 °C |
+| Almåslia, 389 moh | −6,5 °C | −4,3 °C | 66 / 165 mm | +0,2 °C |
+
+Avviket finnes allerede de første døgnene, mens begge prognosene har samme vær. Det er altså systematisk og ikke et prognosesignal. Uten korreksjon ga SEAS5 en median på 77 cm snø i mars ved sjøen på Bogneset, mot ca. 0 cm i tidligere vintre.
+
+Avviket mot ERA5-normalen på stedet (35 vintre) er svært stabilt fra måned til måned. For Bogneset gir rå SEAS5 −5,0, −4,6, −5,4 og −4,5 °C for desember–mars. Det passer med en fast høydefeil på rundt 700 m i ruta. Avviket mot ECMWF-ensemblet varierer derimot med ledetiden (−7,1 °C døgn 1–3, −4,6 °C døgn 8–14) og avhenger av været akkurat nå. Et første forsøk med 7-døgnsavviket overkorrigerte, og ga Almåslia en vinter 2 °C varmere enn normalt og ~0 cm snø hele vinteren.
+
+Korreksjon (mean bias correction, vanlig praksis for sesongprognoser; se f.eks. Manzanas mfl. 2019, *Clim. Dyn.*):
+
+* **SEAS5, temperatur**: forskyvning per kalendermåned, slik at ensemblesnittet hver måned er lik ERA5-normalen for de samme kalenderdagene på stedet. Avviket varierer selv med årstiden (Bogneset: ca. −4,9 °C om vinteren, −3,2 °C i april). Én konstant for hele perioden underkorrigerte derfor vinteren.
+* **SEAS5, nedbør**: faktor per kalendermåned (1/3–3) på samme måte.
+* **EC46**: avviket mot ECMWF IFS-ensemblet de første 7 døgnene (bare 0–1 °C). EC46 brukes bare fra døgn 15 til 46 i hovedvisningen.
+
+Konsekvens: uten SEAS5s egne tilbakeprognoser (hindcasts), som ikke finnes via Open-Meteo, kan et samlet varmt eller kaldt signal fra SEAS5 ikke skilles fra modellfeil, og det fjernes, måned for måned. Variasjonen innen hver måned og spredningen mellom medlemmene beholdes. Langtidsutsikten fra SEAS5 blir dermed i praksis en klimatologi med SEAS5s værmønstre. Forskjellen mot tidligere vintre er derfor liten og sier mer om usikkerhet enn om en spådom. SEAS5 og tidligere vintre er dermed direkte sammenlignbare.
+
+Snømodellen tar nå et tidssteg i timer (`dt`), slik at den kan kjøres på 6-timersdata. Smelting, gjenfrysing og setning skaleres med `dt`.
+
+## 6. Klima og påske (klima.html)
+
+Samme snømodell (i `snomodell.js`, delt med prognosesiden) kjøres sesong for sesong, 1. september–30. juni, med bart underlag 1. september. Koden ligger i `klima-kjerne.js`.
 
 * **Historisk vær:** ERA5/ERA5-Land fra Open-Meteos arkiv-API, døgnverdier fra 1980, med temperaturen nedskalert til valgt høyde.
 * **Klimamodeller:** sju CMIP6 HighResMIP-modeller fra Open-Meteos klima-API (1990–2050, SSP5-8.5 etter 2015). Én forespørsel per modell, fordi API-et avviser for store forespørsler.
@@ -104,8 +137,12 @@ Samme snømodell (nå i `snomodell.js`, delt med prognosesiden) kjøres sesong f
 * Ingen snøfokk, ingen skog eller avskjæring, ingen strålingsterm i smeltingen.
 * Det er ikke gjort noen kalibrering mot norske målinger. Neste steg kan være å sammenligne med seNorge eller xgeo.no for noen stasjoner.
 * RH nedskaleres ikke med høyden.
+* ERA5 (ca. 30 km) og SEAS5 har grovere nedbør enn de korte prognosene. Systematiske forskjeller i nedbør mellom ERA5 og SEAS5 er ikke korrigert.
 
 ## Referanser
+
+* Day, G. N. (1985). Extended streamflow forecasting using NWSRFS. *J. Water Resour. Plann. Manage.* 111, 157–170.
+* Johnson, S. J. mfl. (2019). SEAS5: the new ECMWF seasonal forecast system. *GMD* 12, 1087–1117.
 
 * Anderson, E. A. (1976). *A point energy and mass balance model of a snow cover.* NOAA Tech. Rep. NWS 19.
 * Anderson, E. A. (2006). *Snow Accumulation and Ablation Model – SNOW-17.* NWS.
