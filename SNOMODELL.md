@@ -88,6 +88,16 @@ Ensembleprognosene starter i dag, men snødybden avhenger av hele sesongen før.
 1. Open-Meteos vanlige prognose-API med `past_days=92`.
 2. Modellenes egen snødybde ved start, med antatt tetthet 250 kg/m³.
 
+## 5. Klima og påske (klima.html)
+
+Samme snømodell (nå i `snomodell.js`, delt med prognosesiden) kjøres sesong for sesong, 1. september–30. juni, med bart underlag 1. september. Koden ligger i `klima-kjerne.js`.
+
+* **Historisk vær:** ERA5/ERA5-Land fra Open-Meteos arkiv-API, døgnverdier fra 1980, med temperaturen nedskalert til valgt høyde.
+* **Klimamodeller:** sju CMIP6 HighResMIP-modeller fra Open-Meteos klima-API (1990–2050, SSP5-8.5 etter 2015). Én forespørsel per modell, fordi API-et avviser for store forespørsler.
+* **Døgn → time:** temperaturen følger en cosinuskurve mellom min og maks (maks kl. 15, døgnmiddelet bevares). Nedbør, RH og vind fordeles jevnt.
+* **Biaskorreksjon:** Open-Meteo korrigerer allerede (ukorrigert var ca. 3 °C for kaldt i Almåslia). Det var likevel ikke nok: standardavviket for vintertemperaturen varierte fra 3,7 til 6,4 °C mellom modellene, mot 5,1 i ERA5. Derfor korrigeres temperaturen i tillegg med trendbevarende kvantilkorreksjon (detrended quantile mapping, Cannon mfl. 2015) mot ERA5 for 1991–2020, måned for måned: modellens glidende 31-årsendring trekkes fra, kvantilen flyttes til ERA5-fordelingen, og endringen legges til igjen. Nedbøren skaleres med forholdet mellom månedssummene (0,5–2). Kontroll i Almåslia: etter korreksjonen gir alle sju modellene snø ≥ 10 cm påskedag i 90–100 % av årene 1992–2020, mot 93 % med ERA5. Endringen fram mot 2031–2050 er bevart (0,5–1,5 °C for januar–april).
+* **Påsken:** påskedag regnes ut med Meeus' algoritme. Sjansen for et gitt år Y beregnes fra alle modeller og alle vintre som slutter i Y ± 7 år, sjekket på datoen påsken faller i år Y. Det gir inntil 105 vintre. Et enkelt modellår er ikke en prognose for det året.
+
 ## Kjente begrensninger
 
 * Nedbøren er ikke høydejustert: bare temperaturen nedskaleres. Orografisk forsterkning mangler, så nedbøren er trolig for lav høyt til fjells.
@@ -111,4 +121,5 @@ Ensembleprognosene starter i dag, men snødybden avhenger av hele sesongen før.
 * Roebber, P. J. mfl. (2003). Improving snowfall forecasting by diagnosing snow density. *Wea. Forecasting* 18.
 * Saloranta, T. M. (2012). Simulating snow maps for Norway: description and statistical evaluation of the seNorge snow model. *The Cryosphere* 6, 1323–1337.
 * Saloranta, T. M. (2014). New version (v.1.1.1) of the seNorge snow model and snow maps for Norway. NVE-rapport 6/2014.
+* Cannon, A. J., Sobie, S. R., Murdock, T. Q. (2015). Bias correction of GCM precipitation by quantile mapping: How well do methods preserve changes in quantiles and extremes? *J. Climate* 28, 6938–6959.
 * Vionnet, V. mfl. (2012). The detailed snowpack scheme Crocus and its implementation in SURFEX v7.2. *GMD* 5, 773–791.

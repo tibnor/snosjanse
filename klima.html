@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snøsjanse – klima og påske</title>
+<style>
+  :root{
+    --bg:#f4f7fa; --card:#fff; --ink:#14212e; --muted:#5b6b7b; --line:#dde4ea;
+    --accent:#1d5fa8; --accent-soft:#e3eefa; --warn:#a35a00;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0f1720; --card:#16212d; --ink:#e6edf3; --muted:#93a4b5; --line:#263544; --accent:#6aa8ec; --accent-soft:#1b2f45; --warn:#f0a050; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:18px 16px 6px;max-width:1200px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:13px}
+  main{max-width:1200px;margin:0 auto;padding:0 16px 40px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+  .tab{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:999px;font:inherit;cursor:pointer;display:flex;align-items:center;gap:6px}
+  .tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .tab .x{opacity:.6;font-size:13px;padding:0 2px}
+  .tab .x:hover{opacity:1}
+  .tab.add{border-style:dashed;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;padding:6px 10px;cursor:pointer}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+  label.ctl{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  input[type=number],input[type=text]{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
+  input[type=number]{width:80px}
+  .btn{font:inherit;font-size:13px;padding:6px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .status{font-size:13px;color:var(--muted)}
+  .status .err{color:var(--warn)}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+  .kpi .v{font-size:28px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .kpi .l{font-size:13px;color:var(--muted)}
+  .kpi .n{font-size:11px;color:var(--muted);margin-top:2px}
+  h2{font-size:16px;margin:0 0 8px}
+  .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px}
+  table{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-numeric:tabular-nums}
+  th,td{padding:0;text-align:center;white-space:nowrap}
+  thead th{position:sticky;top:0;background:var(--card);padding:5px 2px;border-bottom:1px solid var(--line);font-weight:500;min-width:38px}
+  thead th .dow{color:var(--muted);font-size:11px}
+  thead th .dm{font-weight:600}
+  th.lab{position:sticky;left:0;z-index:2;background:var(--card);text-align:left;padding:4px 8px;min-width:118px;font-weight:500;border-right:1px solid var(--line)}
+  thead th.lab{z-index:3}
+  td.c{height:28px;min-width:38px;border-bottom:1px solid var(--bg);border-right:1px solid var(--bg)}
+  td.val{color:var(--muted);height:24px}
+  .wk{border-left:2px solid var(--line) !important}
+  tr.grp th{background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:600;text-align:left;padding:4px 8px}
+  tr.grp td{background:var(--accent-soft)}
+  .legend{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
+  .ramp{display:flex;border-radius:4px;overflow:hidden}
+  .ramp span{width:26px;height:12px}
+  svg text{font:11px system-ui,sans-serif;fill:var(--muted)}
+  details summary{cursor:pointer;font-weight:600}
+  details p,details li{font-size:13.5px;color:var(--ink)}
+  .muted{color:var(--muted)}
+  #addPanel{display:none}
+  #addPanel.open{display:block}
+  .results{margin-top:8px;display:flex;flex-direction:column;gap:4px}
+  .results button{text-align:left;font:inherit;font-size:14px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+  .results button small{color:var(--muted)}
+  .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s 0.8s linear infinite;vertical-align:-2px;margin-right:6px}
+  @keyframes s{to{transform:rotate(360deg)}}
+</style>
+<style>
+  .nav{display:flex;gap:6px;margin-top:8px}
+  .nav a{font-size:13px;color:var(--accent);text-decoration:none;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+  .nav a.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  select{font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
+  .chartwrap{position:relative}
+  .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;white-space:nowrap;z-index:5}
+  .tip b{font-variant-numeric:tabular-nums}
+  table.tbl{font-size:13px;width:100%}
+  table.tbl th,table.tbl td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--line)}
+  table.tbl th:first-child,table.tbl td:first-child,table.tbl th:nth-child(2),table.tbl td:nth-child(2){text-align:left}
+  table.tbl thead th{position:static;min-width:0;font-weight:600;color:var(--muted);font-size:12px}
+  .key{display:inline-flex;align-items:center;gap:5px;margin-right:12px}
+  .sw{display:inline-block;width:18px;height:3px;border-radius:2px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;border:2px solid var(--card);box-shadow:0 0 0 1px var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Snøsjanse – klima og påske</h1>
+  <div class="sub">Snødybde simulert sesong for sesong med samme snømodell som prognosene, ut fra historisk vær (ERA5) og sju klimamodeller fram til 2050.</div>
+  <nav class="nav"><a href="index.html" id="navFc">Prognose 35 døgn</a><a href="klima.html" class="on">Klima og påske</a></nav>
+</header>
+<main>
+  <nav class="tabs" id="tabs"></nav>
+
+  <section class="card" id="addPanel">
+    <h2>Legg til sted</h2>
+    <form id="addForm" class="row">
+      <input type="text" id="addQuery" placeholder="Stedsnavn, eller «62.45, 6.25»" style="flex:1;min-width:200px">
+      <button class="btn primary" type="submit">Søk</button>
+      <button class="btn" type="button" id="addCancel">Avbryt</button>
+    </form>
+    <div class="results" id="addResults"></div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <label class="ctl">Høyde (moh) <input type="number" id="elev" step="any"></label>
+      <label class="ctl">Snø i påsken betyr
+        <select id="thresh">
+          <option value="1">minst 1 cm</option>
+          <option value="10">minst 10 cm</option>
+          <option value="25">minst 25 cm</option>
+          <option value="50">minst 50 cm</option>
+        </select>
+      </label>
+      <div class="seg" id="easterSeg" title="Hvilke dager i påsken som teller">
+        <button data-v="day">på påskedagen</button>
+        <button data-v="week">hele påsken</button>
+      </div>
+      <button class="btn" id="refresh">Oppdater</button>
+    </div>
+    <div class="status" id="status" style="margin-top:8px"></div>
+  </section>
+
+  <section class="cards" id="kpis"></section>
+
+  <section class="card">
+    <h2>Snødybde gjennom vinteren, ett år per linje</h2>
+    <div class="row" style="margin-bottom:8px">
+      <div class="seg" id="srcSeg">
+        <button data-v="era">Historisk vær (ERA5)</button>
+        <button data-v="clim">Klimamodeller</button>
+      </div>
+      <label class="ctl" id="periodWrap">Vintre som slutter i
+        <select id="period">
+          <option value="1991">1991–2020</option>
+          <option value="2021">2021–2035</option>
+          <option value="2036">2036–2050</option>
+        </select>
+      </label>
+    </div>
+    <div class="legend" id="seasonLegend" style="margin:0 0 6px"></div>
+    <div class="chartwrap"><svg id="chartSeason" width="100%"></svg><div class="tip" id="tipSeason"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>Snødybde i påsken, år for år</h2>
+    <div class="legend" id="easterLegend" style="margin:0 0 6px"></div>
+    <div class="chartwrap"><svg id="chartEaster" width="100%"></svg><div class="tip" id="tipEaster"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>Sjanse for snø i kommende påsker</h2>
+    <div class="scroll" style="border:0"><table class="tbl" id="table"></table></div>
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Klimamodellene: alle sju modeller og alle vintre fra 7 år før til 7 år etter, sjekket på datoen påsken faller det året (inntil 105 simulerte vintre). Historisk: de siste 30 vintrene med ERA5, sjekket på samme dato. Klimamodellene sier ingenting om været et bestemt år, bare hvordan klimaet er rundt det året.</p>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>Om dataene og utregningen</summary>
+      <ul>
+        <li><b>Historisk vær:</b> ERA5 og ERA5-Land (ECMWF-reanalyse, ca. 9–25 km) fra 1980, døgnverdier via Open-Meteos arkiv-API, med temperaturen nedskalert til høyden du har valgt. Dette er det beste anslaget på faktisk vær, men det er ikke målinger fra stedet.</li>
+        <li><b>Klimamodeller:</b> sju globale høyoppløste modeller fra CMIP6 HighResMIP (CMCC-CM2-VHR4, EC-Earth3P-HR, FGOALS-f3-H, HiRAM-SIT-HR, MPI-ESM1-2-XR, MRI-AGCM3-2-S, NICAM16-8S) via Open-Meteos klima-API, med høyutslippsscenarioet SSP5-8.5 etter 2015. Fram mot 2050 er forskjellen mellom scenarioene liten.</li>
+        <li><b>Biaskorreksjon:</b> Open-Meteo har allerede korrigert dataene. I tillegg korrigeres hver modell her mot ERA5 for samme punkt i 1991–2020, måned for måned: temperaturen med trendbevarende kvantilkorreksjon (slik at fordelingen, og dermed antall mildværsdøgn, blir som i ERA5, mens modellens egen oppvarming beholdes), og nedbøren med et fast forhold per måned.</li>
+        <li><b>Snømodellen</b> er den samme som på prognosesiden (fase etter Jennings mfl. 2018, nysnøtetthet fra Crocus, setning fra SNOW-17, graddøgnsmelting). Den kjøres time for time fra 1. september med bart underlag. Døgnverdiene gjøres om til timer: temperaturen følger en døgnkurve mellom min og maks, mens nedbør, fuktighet og vind fordeles jevnt.</li>
+        <li><b>Påsken</b> regnes ut for hvert år. «Påskedagen» er 1. påskedag kl. 12. «Hele påsken» er den minste snødybden fra palmesøndag til 2. påskedag. Påsken kan falle mellom 22. mars og 25. april; det skraverte feltet i grafen viser dette tidsrommet.</li>
+        <li><b>Begrensninger:</b> nedbøren er ikke høydejustert, og det er ingen snøfokk, skog eller stråling i modellen. Klimamodellene har ruter på 25–50 km og fanger dårlig opp fjord og fjell. Tallene er best til å sammenligne år og perioder, ikke som eksakte snødybder. Se <code>SNOMODELL.md</code>.</li>
+      </ul>
+      <p class="muted">Data: ECMWF ERA5/ERA5-Land og CMIP6 HighResMIP via <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Stedssøk: Kartverket.</p>
+    </details>
+  </section>
+</main>
+
+<script src="snomodell.js"></script>
+<script src="klima-kjerne.js"></script>
+<script>
+(() => {
+'use strict';
+const K = window.Klima;
+const TZ = 'Europe/Oslo';
+const ERA_API = 'https://archive-api.open-meteo.com/v1/archive';
+const CLIM_API = 'https://climate-api.open-meteo.com/v1/climate';
+const DAILY = 'temperature_2m_mean,temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_mean,wind_speed_10m_mean';
+const ERA_FROM = 1980, CLIM_FROM = 1990, CLIM_TO = 2050;
+const REF = [1991, 2020];       // referanseperiode for biaskorreksjon
+const WIN = 7;                  // ± år rundt et påskeår i klimamodellene
+const CLIM_MODELS = [
+  { id:'CMCC_CM2_VHR4', name:'CMCC-CM2-VHR4' },
+  { id:'EC_Earth3P_HR', name:'EC-Earth3P-HR' },
+  { id:'FGOALS_f3_H',   name:'FGOALS-f3-H' },
+  { id:'HiRAM_SIT_HR',  name:'HiRAM-SIT-HR' },
+  { id:'MPI_ESM1_2_XR', name:'MPI-ESM1-2-XR' },
+  { id:'MRI_AGCM3_2_S', name:'MRI-AGCM3-2-S' },
+  { id:'NICAM16_8S',    name:'NICAM16-8S' },
+];
+const DEFAULT_LOCS = [
+  { id:'bogneset', name:'Bogneset', lat:62.4555, lon:6.2506, elev:10 },
+  { id:'almaslia', name:'Almåslia', lat:62.3958, lon:7.1972, elev:389.2 },
+];
+const MONTHS = ['jan','feb','mar','apr','mai','jun','jul','aug','sep','okt','nov','des'];
+const EASTER_C = '#c8641e';     // påskemarkør (oransje, skiller seg fra den blå årsskalaen)
+
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} },
+};
+let locs = store.get('snosjanse.locs', null) || DEFAULT_LOCS.map(l => ({...l}));
+const st = {
+  locId: (location.hash || '').slice(1) || store.get('snosjanse.loc', locs[0].id),
+  src: store.get('snosjanse.k.src', 'era'),
+  period: store.get('snosjanse.k.period', '2021'),
+  thresh: store.get('snosjanse.k.thresh', 10),
+  emode: store.get('snosjanse.k.emode', 'day'),
+};
+if (!locs.find(l => l.id === st.locId)) st.locId = locs[0].id;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dark = () => window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+
+// ---------- tid ----------
+function todayStr(){
+  return new Intl.DateTimeFormat('en-CA', { timeZone:TZ, year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date());
+}
+const curYear = () => +todayStr().slice(0, 4);
+// første påske som ikke er passert
+function nextEasterYear(){ const t = todayStr(), y = curYear(); return K.easter(y) >= t ? y : y + 1; }
+const dm = date => `${+date.slice(8, 10)}. ${MONTHS[+date.slice(5, 7) - 1]}`;
+const fmtIdx = i => { const x = K.idxDate(i); return `${x.d}. ${MONTHS[x.m - 1]}`; };
+
+// ---------- henting og simulering ----------
+function locKey(l){ return `${l.lat.toFixed(4)},${l.lon.toFixed(4)},${l.elev ?? ''}`; }
+function baseQ(loc){
+  let q = `?latitude=${loc.lat}&longitude=${loc.lon}`;
+  if (loc.elev !== null && loc.elev !== undefined && loc.elev !== '') q += `&elevation=${loc.elev}`;
+  return q + `&daily=${DAILY}&wind_speed_unit=ms&timezone=${encodeURIComponent(TZ)}`;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Open-Meteo har en grense per minutt; ved 429 ventes det litt og prøves på nytt.
+async function getJSON(u, onWait){
+  for (let attempt = 0; ; attempt++){
+    let r;
+    try { r = await fetch(u); }
+    catch(e){
+      // et 429-svar uten CORS-hoder ser ut som en nettverksfeil i nettleseren
+      if (attempt < 3){ onWait && onWait(true); await sleep(30000 + attempt * 30000); onWait && onWait(false); continue; }
+      throw new Error('nettverksfeil (' + e.message + ')');
+    }
+    let j; try { j = await r.json(); } catch(e){ throw new Error('ugyldig svar (HTTP ' + r.status + ')'); }
+    const limited = r.status === 429 || /limit exceeded/i.test(j.reason || '');
+    if (limited && attempt < 3){ onWait && onWait(true); await sleep(30000 + attempt * 30000); onWait && onWait(false); continue; }
+    if (!r.ok || j.error) throw new Error(j.reason || ('HTTP ' + r.status));
+    return j;
+  }
+}
+// Simulerte vintre fra klimamodellene lagres i nettleseren (endrer seg ikke).
+// Snødybden lagres som hele cm i Int16 (−1 = mangler), base64-kodet.
+const CACHE_V = 'snosjanse.k.v1|';
+function encSeasons(ss){
+  const a = new Int16Array(ss.length * K.SEASON_DAYS);
+  ss.forEach((s, k) => s.depth.forEach((v, i) => { a[k * K.SEASON_DAYS + i] = Number.isFinite(v) ? Math.round(v) : -1; }));
+  let bin = ''; const u8 = new Uint8Array(a.buffer);
+  for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
+  return { years: ss.map(s => s.year), d: btoa(bin) };
+}
+function decSeasons(o){
+  const bin = atob(o.d), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const a = new Int16Array(u8.buffer);
+  return o.years.map((year, k) => ({ year, depth: Float32Array.from(a.subarray(k * K.SEASON_DAYS, (k + 1) * K.SEASON_DAYS), v => v < 0 ? NaN : v) }));
+}
+function loadStored(key){
+  try { const v = localStorage.getItem(CACHE_V + key); return v ? JSON.parse(v) : null; } catch(e){ return null; }
+}
+function saveStored(key, models){
+  const val = JSON.stringify({ t: Date.now(), models });
+  try { localStorage.setItem(CACHE_V + key, val); }
+  catch(e){
+    // fullt: fjern andre lagrede steder og prøv igjen
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if (k && k.startsWith('snosjanse.k.v') && k !== CACHE_V + key) localStorage.removeItem(k); }
+      localStorage.setItem(CACHE_V + key, val);
+    } catch(e2){}
+  }
+}
+const cache = {};
+async function loadLoc(loc, force, onProgress){
+  const key = locKey(loc);
+  if (!force && cache[key]) return cache[key];
+  const end = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  const entry = { era: null, models: {}, eraErr: null, elevation: null, fromStore: false };
+  const stored = force ? null : loadStored(key);
+  const need = CLIM_MODELS.filter(m => !(stored && stored.models[m.id]));
+  let done = 0, waiting = 0;
+  const report = () => onProgress && onProgress(done, need.length + 1, waiting > 0);
+  const onWait = w => { waiting += w ? 1 : -1; report(); };
+  const tick = () => { done++; report(); };
+  for (const m of CLIM_MODELS) if (stored && stored.models[m.id]) entry.models[m.id] = { seasons: decSeasons(stored.models[m.id]) };
+  entry.fromStore = need.length < CLIM_MODELS.length;
+  report();
+  await Promise.all([
+    getJSON(`${ERA_API}${baseQ(loc)}&start_date=${ERA_FROM}-09-01&end_date=${end}`, onWait)
+      .then(j => { entry.era = K.parseDaily(j); entry.elevation = j.elevation; })
+      .catch(e => { entry.eraErr = e.message; }).finally(tick),
+    ...need.map(m =>
+      getJSON(`${CLIM_API}${baseQ(loc)}&models=${m.id}&start_date=${CLIM_FROM}-09-01&end_date=${CLIM_TO}-12-31`, onWait)
+        .then(j => { entry.models[m.id] = { raw: K.parseDaily(j) }; })
+        .catch(e => { entry.models[m.id] = { error: e.message }; }).finally(tick)),
+  ]);
+  // simuler (litt om gangen, så siden ikke fryser)
+  const pause = () => new Promise(r => setTimeout(r, 0));
+  if (entry.era){ entry.eraSeasons = K.simulateSeasons(entry.era, ERA_FROM, curYear()); await pause(); }
+  for (const m of need){
+    const r = entry.models[m.id];
+    if (!r.raw) continue;
+    r.corr = entry.era ? K.biasCorrection(r.raw, entry.era, REF[0], REF[1]) : null;
+    r.seasons = K.simulateSeasons(K.applyCorrection(r.raw, r.corr), CLIM_FROM, CLIM_TO - 1);
+    delete r.raw;
+    await pause();
+  }
+  // lagre bare modeller som er korrigert mot ERA5
+  if (entry.era){
+    const keep = {};
+    for (const m of CLIM_MODELS){
+      const r = entry.models[m.id];
+      if (r && r.seasons && (r.corr || (stored && stored.models[m.id]))) keep[m.id] = (stored && stored.models[m.id]) || encSeasons(r.seasons);
+    }
+    saveStored(key, keep);
+  }
+  delete entry.era;
+  cache[key] = entry;
+  return entry;
+}
+
+// ---------- statistikk ----------
+const finite = a => a.filter(v => Number.isFinite(v));
+function pct(arr, q){
+  if (!arr.length) return NaN;
+  const s = arr.slice().sort((a, b) => a - b), p = (s.length - 1) * q, lo = Math.floor(p), hi = Math.ceil(p);
+  return s[lo] + (s[hi] - s[lo]) * (p - lo);
+}
+const share = (arr, v) => arr.length ? arr.filter(x => x >= v - 1e-9).length / arr.length : null;
+// klimamodellenes snødybde i påsken år Y: alle modeller, vintre som slutter i Y−WIN … Y+WIN
+function climEaster(entry, Y){
+  const date = K.easter(Y), out = [];
+  for (const m of CLIM_MODELS){
+    const r = entry.models[m.id];
+    if (!r || !r.seasons) continue;
+    for (const s of r.seasons){
+      const ye = s.year + 1;
+      if (ye < Y - WIN || ye > Y + WIN) continue;
+      out.push(K.easterDepth(s.depth, date, st.emode));
+    }
+  }
+  return finite(out);
+}
+// ERA5: de siste 30 hele vintrene, sjekket på datoen for påsken år Y
+function eraAtDate(entry, Y){
+  const date = K.easter(Y);
+  const ss = (entry.eraSeasons || []).filter(s => Number.isFinite(K.easterDepth(s.depth, date, st.emode)));
+  return finite(ss.slice(-30).map(s => K.easterDepth(s.depth, date, st.emode)));
+}
+function eraRange(entry){
+  const ss = (entry.eraSeasons || []).filter(s => !Number.isNaN(s.depth[K.seasonIdx('2000-04-25')]));
+  const last = ss.slice(-30);
+  return last.length ? `${last[0].year + 1}–${last[last.length - 1].year + 1}` : '';
+}
+const fmtP = p => p === null ? '–' : (p === 0 ? '0' : p < 0.01 ? '<1' : p > 0.99 && p < 1 ? '>99' : Math.round(p * 100)) + ' %';
+const fmtCm = v => Number.isFinite(v) ? Math.round(v) + ' cm' : '–';
+
+// ---------- faner og kontroller ----------
+function curLoc(){ return locs.find(l => l.id === st.locId) || locs[0]; }
+function renderTabs(){
+  const t = $('tabs');
+  t.innerHTML = '';
+  for (const l of locs){
+    const b = document.createElement('button');
+    b.className = 'tab' + (l.id === st.locId ? ' on' : '');
+    b.innerHTML = esc(l.name) + (DEFAULT_LOCS.find(d => d.id === l.id) ? '' : ' <span class="x" title="Fjern">✕</span>');
+    b.onclick = e => {
+      if (e.target.classList.contains('x')){
+        locs = locs.filter(x => x.id !== l.id); store.set('snosjanse.locs', locs);
+        if (st.locId === l.id) st.locId = locs[0].id;
+        renderTabs(); refresh(); return;
+      }
+      st.locId = l.id; store.set('snosjanse.loc', l.id);
+      try { history.replaceState(null, '', '#' + l.id); } catch(e){}
+      renderTabs(); refresh();
+    };
+    t.appendChild(b);
+  }
+  const add = document.createElement('button');
+  add.className = 'tab add'; add.textContent = '+ Legg til sted';
+  add.onclick = () => { $('addPanel').classList.add('open'); $('addQuery').focus(); };
+  t.appendChild(add);
+  $('navFc').href = 'index.html#' + st.locId;
+}
+function renderControls(){
+  for (const [segId, key] of [['srcSeg', 'src'], ['easterSeg', 'emode']]){
+    for (const b of $(segId).querySelectorAll('button')){
+      b.classList.toggle('on', b.dataset.v === st[key]);
+      b.onclick = () => { st[key] = b.dataset.v; store.set('snosjanse.k.' + key, st[key]); renderControls(); render(); };
+    }
+  }
+  $('periodWrap').style.display = st.src === 'clim' ? '' : 'none';
+  $('period').value = st.period;
+  $('thresh').value = String(st.thresh);
+  $('elev').value = curLoc().elev ?? '';
+}
+
+let current = null;
+async function refresh(force){
+  const loc = curLoc();
+  renderControls();
+  const msg = (a, b, w) => $('status').innerHTML = `<span class="spin"></span>Henter ${b > 1 ? 'historisk vær og klimamodeller' : 'historisk vær'} for ${esc(loc.name)} (${a}/${b}) og simulerer snødekket …` +
+    (w ? ' Open-Meteo begrenser antall kall per minutt, så det kan ta opptil et par minutter første gang for et nytt sted.' : '');
+  msg(0, CLIM_MODELS.length + 1, false);
+  try {
+    const entry = await loadLoc(loc, force, (a, b, w) => { if (curLoc() === loc) msg(a, b, w); });
+    if (curLoc() !== loc) return;
+    current = { loc, entry };
+    render();
+  } catch(e){
+    $('status').innerHTML = '<span class="err">Feil: ' + esc(e.message) + '</span>';
+  }
+}
+
+// ---------- tegning ----------
+function render(){
+  if (!current) return;
+  const { entry } = current;
+  const ok = CLIM_MODELS.filter(m => entry.models[m.id] && entry.models[m.id].seasons);
+  const bad = CLIM_MODELS.filter(m => entry.models[m.id] && entry.models[m.id].error);
+  const parts = [];
+  if (entry.eraSeasons) parts.push(`ERA5: ${entry.eraSeasons.length} vintre`);
+  else parts.push(`<span class="err">ERA5 feilet (${esc(entry.eraErr || '')}), klimamodellene er derfor ikke ekstra biaskorrigert</span>`);
+  parts.push(`klimamodeller: ${ok.length} av ${CLIM_MODELS.length}` + (entry.fromStore ? ' (lagret i nettleseren; «Oppdater» henter på nytt)' : ''));
+  if (bad.length) parts.push(`<span class="err">${bad.map(m => esc(m.name) + ': ' + esc(entry.models[m.id].error)).join('; ')}</span>`);
+  if (entry.elevation != null) parts.push(`beregnet for ${Math.round(entry.elevation)} moh`);
+  $('status').innerHTML = parts.join(' · ');
+  renderKpis(entry);
+  renderSeasons(entry);
+  renderEaster(entry);
+  renderTable(entry);
+}
+
+function renderKpis(entry){
+  const Y = nextEasterYear(), t = st.thresh;
+  const c1 = climEaster(entry, Y), c2 = climEaster(entry, Y + 1), h1 = eraAtDate(entry, Y);
+  const what = st.emode === 'week' ? 'hele påsken' : 'påskedag';
+  const items = [
+    { v: fmtP(share(c1, t)), l: `Snø ≥ ${t} cm ${what} ${Y} (${dm(K.easter(Y))})`, n: `klimamodeller, ${c1.length} simulerte vintre rundt ${Y}` },
+    { v: fmtP(share(h1, t)), l: `Samme dato i historisk vær`, n: `ERA5, de siste ${h1.length} vintrene (${eraRange(entry)})` },
+    { v: fmtCm(pct(c1, .5)), l: `Typisk snødybde ${what} ${Y}`, n: `median i klimamodellene` },
+    { v: fmtP(share(c2, t)), l: `Snø ≥ ${t} cm ${what} ${Y + 1} (${dm(K.easter(Y + 1))})`, n: `klimamodeller, ${c2.length} simulerte vintre` },
+  ];
+  $('kpis').innerHTML = items.map(it => `<div class="kpi"><div class="v">${it.v}</div><div class="l">${esc(it.l)}</div><div class="n">${esc(it.n)}</div></div>`).join('');
+}
+
+// felles aksetegning
+function frame(svg, H){
+  const W = Math.max(300, svg.clientWidth || 600);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('height', H);
+  svg.style.color = 'var(--muted)';
+  return W;
+}
+function niceStep(raw){
+  const p = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+  for (const m of [1, 2, 5, 10]) if (raw <= m * p) return m * p;
+  return 10 * p;
+}
+function yAxis(lo, hi, y, L, R, W, unit){
+  let s = '';
+  const step = niceStep((hi - lo) / 4);
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step){
+    s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" stroke-opacity="${v === 0 ? .4 : .12}"/>`;
+    s += `<text x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${v}${unit && v === Math.ceil(lo / step) * step ? '' : ''}</text>`;
+  }
+  return s;
+}
+// blå årsskala: lys = gammel, mørk = ny
+function yearColor(f){
+  return dark() ? `hsl(212 70% ${32 + f * 42}%)` : `hsl(212 ${35 + f * 45}% ${80 - f * 52}%)`;
+}
+function showTip(tip, svg, px, py, html){
+  tip.innerHTML = html; tip.style.display = 'block';
+  const sw = svg.clientWidth, tw = tip.offsetWidth;
+  tip.style.left = Math.min(Math.max(0, px + 12), sw - tw) + 'px';
+  tip.style.top = Math.max(0, py - tip.offsetHeight - 10) + 'px';
+}
+
+// ---- 1: snødybde gjennom vinteren, ett år per linje ----
+function renderSeasons(entry){
+  const svg = $('chartSeason'), tip = $('tipSeason');
+  const H = 300, L = 40, R = 12, T = 10, B = 26;
+  const W = frame(svg, H);
+  const i0 = K.seasonIdx('2000-10-01'), i1 = K.seasonIdx('2000-06-15');
+  let lines = [];
+  const cy = curYear(), tday = todayStr();
+  const curSeasonStart = +tday.slice(5, 7) >= 9 ? cy : cy - 1;
+  if (st.src === 'era'){
+    const ss = entry.eraSeasons || [];
+    const y0 = ss.length ? ss[0].year : 0, y1 = ss.length ? ss[ss.length - 1].year : 1;
+    lines = ss.map(s => ({ s, label: `${s.year}/${String(s.year + 1).slice(2)}`, easter: K.easter(s.year + 1),
+      color: yearColor((s.year - y0) / Math.max(1, y1 - y0)), cur: s.year === curSeasonStart }));
+    $('seasonLegend').innerHTML = ss.length
+      ? `<span class="key"><span class="sw" style="background:${yearColor(0)}"></span>${y0}/${String(y0 + 1).slice(2)}</span>→<span class="key"><span class="sw" style="background:${yearColor(1)}"></span>${y1}/${String(y1 + 1).slice(2)}</span>` +
+        `<span class="key"><span class="sw" style="background:var(--ink);height:3px"></span>denne vinteren</span>` +
+        `<span class="key"><span class="dot" style="background:${EASTER_C}"></span>påskedag det året</span>` +
+        `<span class="key"><span class="sw" style="background:${EASTER_C};opacity:.15;height:10px"></span>påsken kan falle her</span>`
+      : 'Ingen ERA5-data.';
+  } else {
+    const p0 = +st.period, p1 = p0 === 1991 ? 2020 : p0 + 14;
+    for (const m of CLIM_MODELS){
+      const r = entry.models[m.id];
+      if (!r || !r.seasons) continue;
+      for (const s of r.seasons){
+        if (s.year + 1 < p0 || s.year + 1 > p1) continue;
+        lines.push({ s, label: `${m.name}, ${s.year}/${String(s.year + 1).slice(2)}`, easter: K.easter(s.year + 1), color: yearColor(0.45) });
+      }
+    }
+    $('seasonLegend').innerHTML = `<span class="key"><span class="sw" style="background:${yearColor(.45)}"></span>én simulert vinter (${lines.length} totalt)</span>` +
+      `<span class="key"><span class="sw" style="background:var(--ink);height:3px"></span>median</span>` +
+      `<span class="key"><span class="dot" style="background:${EASTER_C}"></span>påskedag det året</span>` +
+      `<span class="key"><span class="sw" style="background:${EASTER_C};opacity:.15;height:10px"></span>påsken kan falle her</span>`;
+  }
+  let hi = 10;
+  for (const ln of lines) for (let i = i0; i <= i1; i++){ const v = ln.s.depth[i]; if (v > hi) hi = v; }
+  hi *= 1.05;
+  const x = i => L + (i - i0) * (W - L - R) / (i1 - i0);
+  const y = v => T + (hi - v) * (H - T - B) / hi;
+  let s = '';
+  // mulige påskedatoer
+  const e0 = K.seasonIdx('2000-03-22'), e1 = K.seasonIdx('2000-04-25');
+  s += `<rect x="${x(e0)}" y="${T}" width="${x(e1) - x(e0)}" height="${H - T - B}" fill="${EASTER_C}" fill-opacity=".08"/>`;
+  s += yAxis(0, hi, y, L, R, W);
+  for (let m of [10, 11, 12, 1, 2, 3, 4, 5, 6]){
+    const i = K.seasonIdx(`2000-${String(m).padStart(2, '0')}-01`);
+    if (i < i0 || i > i1) continue;
+    s += `<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H - B}" stroke="currentColor" stroke-opacity=".08"/>`;
+    s += `<text x="${x(i) + 3}" y="${H - 8}">${MONTHS[m - 1]}</text>`;
+  }
+  s += `<text x="${L - 5}" y="${T + 2}" text-anchor="end" dy="-1" style="font-size:10px"></text>`;
+  const path = d => { let p = '', pen = false; for (let i = i0; i <= i1; i++){ const v = d[i]; if (!Number.isFinite(v)){ pen = false; continue; } p += (pen ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1); pen = true; } return p; };
+  const thin = st.src === 'clim' ? .6 : 1.2, op = st.src === 'clim' ? .35 : .8;
+  lines.forEach((ln, k) => { if (!ln.cur) s += `<path id="sl${k}" d="${path(ln.s.depth)}" fill="none" stroke="${ln.color}" stroke-width="${thin}" stroke-opacity="${op}"/>`; });
+  // median for klimamodellene
+  if (st.src === 'clim' && lines.length){
+    const med = new Float32Array(K.SEASON_DAYS).fill(NaN);
+    for (let i = i0; i <= i1; i++) med[i] = pct(finite(lines.map(l => l.s.depth[i])), .5);
+    s += `<path d="${path(med)}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
+  }
+  // påskedager
+  lines.forEach(ln => {
+    const i = K.seasonIdx(ln.easter), v = ln.s.depth[i];
+    if (Number.isFinite(v) && i >= i0 && i <= i1) s += `<circle cx="${x(i)}" cy="${y(v)}" r="${st.src === 'clim' ? 2.5 : 3.5}" fill="${EASTER_C}" stroke="var(--card)" stroke-width="1.5" fill-opacity="${st.src === 'clim' ? .7 : 1}"/>`;
+  });
+  // denne vinteren
+  lines.forEach((ln, k) => { if (ln.cur) s += `<path id="sl${k}" d="${path(ln.s.depth)}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`; });
+  s += `<path id="slHi" fill="none" stroke="${EASTER_C}" stroke-width="2.5" d=""/>`;
+  s += `<line id="slX" y1="${T}" y2="${H - B}" stroke="currentColor" stroke-opacity=".4" style="display:none"/>`;
+  s += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="slHit"/>`;
+  svg.innerHTML = s;
+  // hover: nærmeste linje
+  const hit = svg.querySelector('#slHit'), hl = svg.querySelector('#slHi'), xl = svg.querySelector('#slX');
+  const scale = () => W / svg.clientWidth;
+  hit.onmousemove = ev => {
+    const r = svg.getBoundingClientRect(), mx = (ev.clientX - r.left) * scale(), my = (ev.clientY - r.top) * scale();
+    const i = Math.round(i0 + (mx - L) / (W - L - R) * (i1 - i0));
+    if (i < i0 || i > i1) return;
+    let best = null, bd = Infinity;
+    for (const ln of lines){ const v = ln.s.depth[i]; if (!Number.isFinite(v)) continue; const d = Math.abs(y(v) - my); if (d < bd){ bd = d; best = ln; } }
+    xl.setAttribute('x1', x(i)); xl.setAttribute('x2', x(i)); xl.style.display = '';
+    if (!best){ tip.style.display = 'none'; hl.setAttribute('d', ''); return; }
+    hl.setAttribute('d', path(best.s.depth));
+    const ev2 = K.easterDepth(best.s.depth, best.easter, 'day');
+    showTip(tip, svg, ev.clientX - r.left, ev.clientY - r.top,
+      `<div>${esc(best.label)}${best.cur ? ' (denne vinteren)' : ''}</div><div>${fmtIdx(i)}: <b>${fmtCm(best.s.depth[i])}</b></div>` +
+      `<div class="muted">Påskedag ${dm(best.easter)}: ${fmtCm(ev2)}</div>`);
+  };
+  hit.onmouseleave = () => { tip.style.display = 'none'; hl.setAttribute('d', ''); xl.style.display = 'none'; };
+}
+
+// ---- 2: snødybde i påsken, år for år ----
+function renderEaster(entry){
+  const svg = $('chartEaster'), tip = $('tipEaster');
+  const H = 260, L = 40, R = 12, T = 10, B = 26;
+  const W = frame(svg, H);
+  const Y0 = ERA_FROM + 1, Y1 = CLIM_TO;
+  const era = (entry.eraSeasons || []).map(s => ({ Y: s.year + 1, v: K.easterDepth(s.depth, K.easter(s.year + 1), st.emode) })).filter(p => Number.isFinite(p.v));
+  const band = [];
+  for (let Y = REF[0] + WIN; Y <= Y1 - WIN; Y++){
+    const a = climEaster(entry, Y);
+    if (a.length >= 20) band.push({ Y, n: a.length, p10: pct(a, .1), p25: pct(a, .25), p50: pct(a, .5), p75: pct(a, .75), p90: pct(a, .9), sh: share(a, st.thresh) });
+  }
+  let hi = 10;
+  for (const p of era) hi = Math.max(hi, p.v);
+  for (const b of band) hi = Math.max(hi, b.p90);
+  hi *= 1.05;
+  const x = Y => L + (Y - Y0) * (W - L - R) / (Y1 - Y0);
+  const y = v => T + (hi - v) * (H - T - B) / hi;
+  let s = yAxis(0, hi, y, L, R, W);
+  for (let Y = 1990; Y <= Y1; Y += 10){
+    s += `<line x1="${x(Y)}" x2="${x(Y)}" y1="${T}" y2="${H - B}" stroke="currentColor" stroke-opacity=".08"/>`;
+    s += `<text x="${x(Y)}" y="${H - 8}" text-anchor="middle">${Y}</text>`;
+  }
+  const nY = nextEasterYear();
+  s += `<line x1="${x(nY)}" x2="${x(nY)}" y1="${T}" y2="${H - B}" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 3"/>`;
+  s += `<text x="${x(nY) + 4}" y="${T + 10}">påsken ${nY}</text>`;
+  const c = dark() ? '#6aa8ec' : '#1d5fa8';
+  if (band.length){
+    const poly = (a, b) => band.map(p => `${x(p.Y)},${y(p[a])}`).concat(band.slice().reverse().map(p => `${x(p.Y)},${y(p[b])}`)).join(' ');
+    s += `<polygon points="${poly('p10', 'p90')}" fill="${c}" fill-opacity=".12"/>`;
+    s += `<polygon points="${poly('p25', 'p75')}" fill="${c}" fill-opacity=".25"/>`;
+    s += `<polyline points="${band.map(p => `${x(p.Y)},${y(p.p50)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="2"/>`;
+  }
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(st.thresh)}" y2="${y(st.thresh)}" stroke="${EASTER_C}" stroke-dasharray="5 4" stroke-opacity=".8"/>`;
+  s += `<text x="${W - R - 4}" y="${y(st.thresh) - 4}" text-anchor="end">${st.thresh} cm</text>`;
+  for (const p of era) s += `<circle cx="${x(p.Y)}" cy="${y(p.v)}" r="4" fill="var(--ink)" stroke="var(--card)" stroke-width="1.5"/>`;
+  s += `<line id="eX" y1="${T}" y2="${H - B}" stroke="currentColor" stroke-opacity=".4" style="display:none"/>`;
+  s += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="eHit"/>`;
+  svg.innerHTML = s;
+  const what = st.emode === 'week' ? 'minste snødybde palmesøndag–2. påskedag' : 'snødybde påskedag kl. 12';
+  $('easterLegend').innerHTML =
+    `<span class="key"><span class="dot" style="background:var(--ink)"></span>historisk vær (ERA5)</span>` +
+    `<span class="key"><span class="sw" style="background:${c}"></span>klimamodeller, median</span>` +
+    `<span class="key"><span class="sw" style="background:${c};opacity:.4;height:10px"></span>50 % og 80 % av vintrene (±${WIN} år, alle modeller)</span>` +
+    `<span>Viser ${what}. Kurven er taggete fordi påsken flytter seg: tidlig påske gir mer snø enn sen.</span>`;
+  const hit = svg.querySelector('#eHit'), xl = svg.querySelector('#eX');
+  hit.onmousemove = ev => {
+    const r = svg.getBoundingClientRect(), sc = W / svg.clientWidth, mx = (ev.clientX - r.left) * sc;
+    const Y = Math.round(Y0 + (mx - L) / (W - L - R) * (Y1 - Y0));
+    xl.setAttribute('x1', x(Y)); xl.setAttribute('x2', x(Y)); xl.style.display = '';
+    const e = era.find(p => p.Y === Y), b = band.find(p => p.Y === Y);
+    let h = `<div><b>Påsken ${Y}</b> (påskedag ${dm(K.easter(Y))})</div>`;
+    if (e) h += `<div>Historisk vær: <b>${fmtCm(e.v)}</b></div>`;
+    if (b) h += `<div>Klimamodeller: median <b>${fmtCm(b.p50)}</b>, 50 % mellom ${Math.round(b.p25)} og ${Math.round(b.p75)} cm</div><div>Sjanse for ≥ ${st.thresh} cm: <b>${fmtP(b.sh)}</b> <span class="muted">(${b.n} vintre)</span></div>`;
+    if (!e && !b) h += '<div class="muted">Ingen data</div>';
+    showTip(tip, svg, ev.clientX - r.left, ev.clientY - r.top, h);
+  };
+  hit.onmouseleave = () => { tip.style.display = 'none'; xl.style.display = 'none'; };
+}
+
+// ---- 3: tabell over kommende påsker ----
+function renderTable(entry){
+  const t = st.thresh, Y0 = nextEasterYear();
+  let h = `<thead><tr><th>År</th><th>Påskedag</th><th>Sjanse ≥ ${t} cm<br>klimamodeller</th><th>Median<br>klimamodeller</th><th>Sjanse ≥ ${t} cm<br>historisk vær</th><th>Antall<br>vintre</th></tr></thead><tbody>`;
+  for (let Y = Y0; Y <= Y0 + 14 && Y <= CLIM_TO; Y++){
+    const c = climEaster(entry, Y), e = eraAtDate(entry, Y);
+    h += `<tr><td>${Y}</td><td>${dm(K.easter(Y))}</td><td><b>${fmtP(share(c, t))}</b></td><td>${fmtCm(pct(c, .5))}</td><td>${fmtP(share(e, t))}</td><td class="muted">${c.length} / ${e.length}</td></tr>`;
+  }
+  $('table').innerHTML = h + '</tbody>';
+}
+
+// ---------- legg til sted ----------
+async function searchPlace(q){
+  const m = q.match(/^\s*(-?\d+(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d+(?:[.,]\d+)?)\s*$/);
+  if (m) return [{ name: q.trim(), lat: parseFloat(m[1].replace(',', '.')), lon: parseFloat(m[2].replace(',', '.')), desc:'koordinater' }];
+  const out = [];
+  try {
+    const r = await fetch(`https://ws.geonorge.no/stedsnavn/v1/navn?sok=${encodeURIComponent(q)}&fuzzy=true&utkoordsys=4258&treffPerSide=15`);
+    const j = await r.json();
+    for (const n of (j.navn || [])){
+      const name = (n.stedsnavn && n.stedsnavn[0] && n.stedsnavn[0]['skrivemåte']) || n['skrivemåte'] || q;
+      const rp = n.representasjonspunkt || {};
+      if (rp.nord == null || rp['øst'] == null) continue;
+      out.push({ name, lat: rp.nord, lon: rp['øst'], desc: [n.navneobjekttype, (n.kommuner || []).map(k => k.kommunenavn).join(', ')].filter(Boolean).join(' · ') });
+    }
+  } catch(e){}
+  if (!out.length){
+    try {
+      const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=10&language=no`);
+      const j = await r.json();
+      for (const x of (j.results || [])) out.push({ name:x.name, lat:x.latitude, lon:x.longitude, elev:x.elevation, desc:[x.admin2, x.admin1, x.country].filter(Boolean).join(', ') });
+    } catch(e){}
+  }
+  return out;
+}
+async function lookupElevation(lat, lon){
+  try {
+    const j = await getJSON(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lon}`);
+    return j.elevation && j.elevation[0] != null ? Math.round(j.elevation[0]) : null;
+  } catch(e){ return null; }
+}
+$('addForm').onsubmit = async e => {
+  e.preventDefault();
+  const q = $('addQuery').value.trim();
+  if (!q) return;
+  const box = $('addResults');
+  box.innerHTML = '<div class="status"><span class="spin"></span>Søker …</div>';
+  const res = await searchPlace(q);
+  if (!res.length){ box.innerHTML = '<div class="status">Fant ingen steder. Prøv et annet navn eller skriv koordinater som «62.45, 6.25».</div>'; return; }
+  box.innerHTML = '';
+  for (const r of res){
+    const b = document.createElement('button');
+    b.innerHTML = `${esc(r.name)} <small>${esc(r.desc || '')} · ${r.lat.toFixed(3)}, ${r.lon.toFixed(3)}</small>`;
+    b.onclick = async () => {
+      b.disabled = true;
+      const elev = r.elev != null ? Math.round(r.elev) : await lookupElevation(r.lat, r.lon);
+      const loc = { id: 'p' + Date.now().toString(36), name: r.name, lat: +r.lat, lon: +r.lon, elev };
+      locs.push(loc); store.set('snosjanse.locs', locs);
+      st.locId = loc.id; store.set('snosjanse.loc', loc.id);
+      $('addPanel').classList.remove('open'); box.innerHTML = ''; $('addQuery').value = '';
+      renderTabs(); refresh();
+    };
+    box.appendChild(b);
+  }
+};
+$('addCancel').onclick = () => { $('addPanel').classList.remove('open'); $('addResults').innerHTML = ''; };
+
+// ---------- øvrige kontroller ----------
+$('elev').onchange = () => {
+  const v = $('elev').value.trim();
+  const loc = curLoc();
+  loc.elev = v === '' || !Number.isFinite(+v) ? null : Math.round(+v * 10) / 10;
+  store.set('snosjanse.locs', locs);
+  refresh();
+};
+$('thresh').onchange = () => { st.thresh = +$('thresh').value; store.set('snosjanse.k.thresh', st.thresh); render(); };
+$('period').onchange = () => { st.period = $('period').value; store.set('snosjanse.k.period', st.period); render(); };
+$('refresh').onclick = () => refresh(true);
+window.addEventListener('hashchange', () => {
+  const id = location.hash.slice(1);
+  if (locs.find(l => l.id === id) && id !== st.locId){ st.locId = id; renderTabs(); refresh(); }
+});
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 200); });
+
+renderTabs();
+refresh();
+})();
+</script>
+</body>
+</html>
