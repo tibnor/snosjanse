@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Snøsjanse – ensembleprognose 35 døgn</title>
+<title>Snøsjanse – ensembleprognose 46 døgn og langtidsutsikt</title>
 <style>
   :root{
     --bg:#f4f7fa; --card:#fff; --ink:#14212e; --muted:#5b6b7b; --line:#dde4ea;
@@ -60,6 +60,10 @@
   .ramp{display:flex;border-radius:4px;overflow:hidden}
   .ramp span{width:26px;height:12px}
   svg text{font:11px system-ui,sans-serif;fill:var(--muted)}
+  table.lt{border-collapse:collapse;margin-top:8px;font-size:13px}
+  table.lt th,table.lt td{padding:4px 8px;border-bottom:1px solid var(--line)}
+  table.lt th.sub{font-size:11px;font-weight:500;color:var(--muted)}
+  table.lt td.v{font-variant-numeric:tabular-nums;min-width:44px}
   details summary{cursor:pointer;font-weight:600}
   details p,details li{font-size:13.5px;color:var(--ink)}
   .muted{color:var(--muted)}
@@ -75,7 +79,7 @@
 <body>
 <header>
   <h1>Snøsjanse</h1>
-  <div class="sub">Sannsynlighet for snø opptil 35 døgn frem, regnet ut fra hvert enkelt ensemblemedlem i ECMWF, NOAA GEFS og kanadiske GEM.</div>
+  <div class="sub">Sannsynlighet for snø opptil 46 døgn frem, regnet ut fra hvert enkelt ensemblemedlem i ECMWF, NOAA GEFS og kanadiske GEM, og en langtidsutsikt for snødybden til sommeren.</div>
 </header>
 <main>
   <nav class="tabs" id="tabs"></nav>
@@ -135,6 +139,17 @@
   </section>
 
   <section class="card">
+    <h2>Langtidsutsikt for snødybde (til sommeren)</h2>
+    <div class="muted" style="font-size:12px;margin-bottom:6px">Snømodellen kjøres fra dagens simulerte snødekke med to sett vær: <b style="color:#1d5fa8">ECMWF SEAS5</b> sesongprognose (51 medlemmer) og <b style="color:#6b7079">været fra hver av de 35 siste vintrene</b> (ERA5), som viser hva et vanlig år gir. Når SEAS5 skiller seg fra vanlige vintre, sier sesongprognosen noe ekstra. Treffsikkerheten for sesongprognoser i Norge er lav, særlig for nedbør.</div>
+    <div class="row"><button class="btn" id="longBtn">Beregn langtidsutsikt</button><label class="ctl"><input type="checkbox" id="longAuto"> Beregn automatisk</label><span class="status" id="longStatus"></span></div>
+    <div id="longBody" style="display:none;margin-top:8px">
+      <div class="muted" style="font-size:12px">Snødybde kl. 12. Linje = median, mørkt bånd = 50 %, lyst bånd = 80 %. Blått = SEAS5, grått og stiplet = tidligere vintre.</div>
+      <svg id="chartLong" width="100%"></svg>
+      <div class="scroll"><table id="longTable" class="lt"></table></div>
+    </div>
+  </section>
+
+  <section class="card">
     <h2>Døgnmiddeltemperatur (°C)</h2>
     <svg id="chartTemp" width="100%"></svg>
   </section>
@@ -144,6 +159,8 @@
       <summary>Om dataene og utregningen</summary>
       <ul>
         <li><b>Kilder:</b> ECMWF IFS ensemble (51 medlemmer, 15 døgn), NOAA GEFS 0,5° (31 medlemmer, 35 døgn) og ECCC GEM global ensemble (21 medlemmer, 16 døgn, 39 døgn fra mandags- og torsdagskjøringene). Rådata fra hvert medlem hentes fra modellsentrenes kjøringer via Open-Meteo sitt ensemble-API, siden ECMWF og NOAA bare leverer GRIB-filer som en nettleser ikke kan lese direkte. Ingen etterbehandling eller glatting er gjort av andre enn denne siden.</li>
+        <li><b>EC46</b> er ECMWFs utvidede prognose (51 medlemmer, 46 døgn, 6-timers oppløsning). Den brukes bare på dager der ECMWF IFS ensemble ikke har data, slik at ECMWF ikke telles dobbelt.</li>
+        <li><b>Langtidsutsikt</b>: snømodellen kjøres fra dagens snødekke med ECMWF SEAS5 sesongprognose (51 medlemmer, ca. 7 måneder) og med været fra hver av de 35 siste vintrene (ERA5, samme kalenderdatoer). De tidligere vintrene viser hva et vanlig år gir fra dagens utgangspunkt. Hydrologer kaller metoden ESP. Det er forskjellen mellom de to som viser om sesongprognosen sier noe. Treffsikkerheten til sesongprognoser i Norge er lav, særlig for nedbør.</li>
         <li><b>Sannsynlighet</b> = andelen av alle medlemmer (fra modellene du har valgt) som gir minst terskelverdien. Etter dag 15–16 er det bare GEFS (og GEM på mandager/torsdager) igjen, så tallene bygger på færre medlemmer og er mindre pålitelige.</li>
         <li><b>Snømodell</b> (standard): hvert ensemblemedlem kjøres gjennom en enkel lagdelt snødekkemodell time for time, med temperaturen nedskalert til høyden du har valgt (modellrutene er 25–50 km store og har en «gjennomsnittshøyde»).
           <ul>
@@ -186,10 +203,14 @@ const SM = {
   maxLayers: 20,
   initRho: 250,      // kg/m³, brukes bare hvis innkjøringen feiler og modellens snødybde brukes som start
 };
+const SEAS_API = 'https://seasonal-api.open-meteo.com/v1/seasonal';
+const ARCH_API = 'https://archive-api.open-meteo.com/v1/archive';
 const MODELS = [
   { id:'ecmwf_ifs025', name:'ECMWF', full:'ECMWF IFS ensemble' },
   { id:'gfs05',        name:'GEFS',  full:'NOAA GEFS 0,5°' },
   { id:'gem_global',   name:'GEM',   full:'ECCC GEM ensemble' },
+  // EC46 brukes bare på dager der ECMWF IFS ensemble ikke har data (hvis begge er valgt)
+  { id:'ecmwf_ec46',   name:'EC46',  full:'ECMWF utvidet prognose (46 døgn)', api:SEAS_API, days:46, fill:'ecmwf_ifs025' },
 ];
 const THRESH = [
   { v:1,  label:'Noe snø (≥1 cm)' },
@@ -219,6 +240,10 @@ const st = {
   perModel: store.get('snosjanse.perModel', false),
 };
 if (!locs.find(l => l.id === st.locId)) st.locId = locs[0].id;
+if (!store.get('snosjanse.ec46', false)){
+  if (!st.models.includes('ecmwf_ec46')) st.models.push('ecmwf_ec46');
+  store.set('snosjanse.models', st.models); store.set('snosjanse.ec46', true);
+}
 
 const cache = {};   // key -> { fetchedAt, models: {id: {data|error}} }
 const $ = id => document.getElementById(id);
@@ -241,15 +266,17 @@ function locKey(l){ return `${l.lat.toFixed(4)},${l.lon.toFixed(4)},${l.elev ?? 
 async function fetchModel(loc, model){
   let base = `${API}?latitude=${loc.lat}&longitude=${loc.lon}`;
   if (loc.elev !== null && loc.elev !== undefined && loc.elev !== '') base += `&elevation=${loc.elev}`;
-  base += `&models=${model.id}&forecast_days=${FORECAST_DAYS}&wind_speed_unit=ms&timezone=${encodeURIComponent(TZ)}`;
+  base = base.replace(API, model.api || API);
+  base += `&models=${model.id}&forecast_days=${model.days || FORECAST_DAYS}&wind_speed_unit=ms&timezone=${encodeURIComponent(TZ)}`;
   const tries = [
     'precipitation,snowfall,temperature_2m,relative_humidity_2m,wind_speed_10m,snow_depth',
     'precipitation,snowfall,temperature_2m,relative_humidity_2m,wind_speed_10m',
     'precipitation,snowfall,temperature_2m,relative_humidity_2m',
     'precipitation,snowfall,temperature_2m',
   ];
+  const get = async u => { try { return await fetch(u); } catch(e){ await new Promise(r => setTimeout(r, 1500)); return fetch(u); } };
   let res;
-  for (const v of tries){ res = await fetch(base + '&hourly=' + v); if (res.ok) break; }
+  for (const v of tries){ res = await get(base + '&hourly=' + v); if (res.ok) break; }
   let j;
   try { j = await res.json(); } catch(e){ throw new Error('ugyldig svar (HTTP ' + res.status + ')'); }
   if (!res.ok || j.error) throw new Error(j.reason || ('HTTP ' + res.status));
@@ -344,8 +371,8 @@ function packFromDepth(cm){
   if (cm > 0){ const d = cm / 100; p.L.push({ swe: d * SM.initRho, d, age: 999 }); }
   return p;
 }
-// Ett timesteg. Returnerer nysnø (cm) som falt denne timen.
-function stepPack(p, time, T, RH, P, U){
+// Ett tidssteg på dt timer (P = nedbør i steget). Returnerer nysnø (cm) som falt i steget.
+function stepPack(p, time, T, RH, P, U, dt = 1){
   P = (P != null && P > 0) ? P : 0;
   const fs = snowFrac(T, RH);
   const sn = P * fs, rain = P - sn;
@@ -360,10 +387,10 @@ function stepPack(p, time, T, RH, P, U){
   }
   if (!p.L.length){ p.liq = 0; p.Tp = 0; return newCm; }
 
-  p.Tp += (Math.min(T, 0) - p.Tp) / 24;        // treg snøtemperatur
+  p.Tp += (Math.min(T, 0) - p.Tp) * Math.min(1, dt / 24);   // treg snøtemperatur
   const k = ddf(time);
   // smelting fra toppen (inkl. varme fra regn)
-  let melt = T > SM.tMelt ? k * (T - SM.tMelt) / 24 : 0;
+  let melt = T > SM.tMelt ? k * (T - SM.tMelt) * dt / 24 : 0;
   if (rain > 0 && T > 0) melt += rain * T * 4.18 / 334;
   for (let i = p.L.length - 1; i >= 0 && melt > 0; i--){
     const l = p.L[i];
@@ -375,7 +402,7 @@ function stepPack(p, time, T, RH, P, U){
   p.liq += rain;
   // gjenfrysing
   if (T < SM.tMelt && p.liq > 0){
-    const r = Math.min(p.liq, SM.cfr * k * (SM.tMelt - T) / 24);
+    const r = Math.min(p.liq, SM.cfr * k * (SM.tMelt - T) * dt / 24);
     p.liq -= r; p.L[p.L.length - 1].swe += r;
   }
   const swe = packSWE(p);
@@ -389,8 +416,8 @@ function stepPack(p, time, T, RH, P, U){
     const W = (above + l.swe / 2) / 10;          // cm vannekvivalent over midten av laget
     let rate = SM.c1 * W * Math.exp(0.08 * p.Tp - SM.c2 * rho);
     rate += SM.c3 * Math.exp(SM.c4 * p.Tp) * (rho > SM.rhoD ? Math.exp(-SM.cx * (rho - SM.rhoD)) : 1) * (wet ? SM.c5 : 1);
-    l.d = Math.max(l.d / (1 + rate), l.swe / (SM.rhoMax * 1000));
-    l.age++;
+    l.d = Math.max(l.d / (1 + rate * dt), l.swe / (SM.rhoMax * 1000));
+    l.age += dt;
     above += l.swe;
   }
   // slå sammen de nederste lagene ved behov
@@ -422,6 +449,15 @@ function startPack(entry, data, start, D){
   return packFromDepth(D && D[start] != null ? D[start] * 100 : 0);
 }
 
+// Lengden (timer) på hvert tidssteg; verdien i et steg gjelder perioden før tidspunktet.
+function stepHours(time){
+  const ms = time.map(t => Date.parse(t + ':00Z'));
+  return ms.map((m, i) => {
+    const d = i > 0 ? (m - ms[i-1]) / 3600e3 : (ms.length > 1 ? (ms[1] - m) / 3600e3 : 1);
+    return d > 0 && d <= 24 ? d : 1;
+  });
+}
+
 // ---------- beregning ----------
 // Returnerer { dates:[...], daily:{date:[cm per medlem]}, temp:{...}, depth:{...} }
 function summarizeModel(entry, data, method){
@@ -445,6 +481,7 @@ function summarizeModel(entry, data, method){
   // snømodell: simuler hvert medlem time for time fra start
   const sim = {};
   if (method === 'adj'){
+    const dts = stepHours(time);
     for (const id of memIds){
       const M = data.members[id];
       const P = M.precipitation, T = M.temperature_2m;
@@ -457,7 +494,7 @@ function summarizeModel(entry, data, method){
       for (let i = start; i <= last && i < time.length; i++){
         if (T[i] != null) lastT = T[i];
         if (lastT == null) continue;
-        nw[i] = stepPack(pack, time[i], lastT, RH ? RH[i] : null, P[i], U ? U[i] : null);
+        nw[i] = stepPack(pack, time[i], lastT, RH ? RH[i] : null, P[i], U ? U[i] : null, dts[i]);
         dp[i] = packDepthCm(pack);
       }
       sim[id] = { nw, dp };
@@ -600,6 +637,7 @@ async function refresh(force){
     if (curLoc() !== loc) return;
     current = { loc, entry };
     render();
+    if (store.get('snosjanse.longAuto', false)) loadLong(); else renderLong();
   } catch(e){
     $('status').innerHTML = '<span class="err">Feil: ' + esc(e.message) + '</span>';
   }
@@ -620,7 +658,12 @@ function computeAll(){
 
 function pooled(per, ids, key, date){
   let a = [];
-  for (const id of ids){ const s = per[id]; if (s && s[key][date]) a = a.concat(s[key][date]); }
+  for (const id of ids){
+    const s = per[id]; if (!s || !s[key][date]) continue;
+    const f = MODELS.find(m => m.id === id).fill;
+    if (f && ids.includes(f) && per[f] && per[f][key][date] && per[f][key][date].length) continue;
+    a = a.concat(s[key][date]);
+  }
   return a;
 }
 
@@ -751,12 +794,13 @@ function renderFan(svg, dates, getArr, opt){
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.setAttribute('height', H);
   if (!dates.length){ svg.innerHTML = ''; return; }
-  const rows = dates.map(d => {
-    const a = getArr(d);
+  const mk = g => dates.map(d => {
+    const a = g(d);
     return { n:a.length, p10:pct(a,.1), p25:pct(a,.25), p50:pct(a,.5), p75:pct(a,.75), p90:pct(a,.9) };
   });
+  const rows = mk(getArr), rows2 = opt.second ? mk(opt.second.get) : [];
   let lo = Infinity, hi = -Infinity;
-  for (const r of rows) if (r.n){ lo = Math.min(lo, r.p10); hi = Math.max(hi, r.p90); }
+  for (const r of rows.concat(rows2)) if (r.n){ lo = Math.min(lo, r.p10); hi = Math.max(hi, r.p90); }
   if (!isFinite(lo)){ svg.innerHTML = ''; return; }
   if (opt.min0) lo = 0;
   if (opt.zeroLine){ lo = Math.min(lo, -2); hi = Math.max(hi, 2); }
@@ -765,9 +809,9 @@ function renderFan(svg, dates, getArr, opt){
   const x = i => L + (dates.length === 1 ? 0 : i * (W - L - R) / (dates.length - 1));
   const y = v => T + (hi - v) * (H - T - B) / (hi - lo);
   const color = opt.color || '#1d5fa8';
-  const band = (a, b) => {
-    const pts = rows.map((r, i) => r.n ? `${x(i)},${y(r[a])}` : null).filter(Boolean);
-    const back = rows.map((r, i) => r.n ? `${x(i)},${y(r[b])}` : null).filter(Boolean).reverse();
+  const band = (a, b, rs = rows) => {
+    const pts = rs.map((r, i) => r.n ? `${x(i)},${y(r[a])}` : null).filter(Boolean);
+    const back = rs.map((r, i) => r.n ? `${x(i)},${y(r[b])}` : null).filter(Boolean).reverse();
     return pts.concat(back).join(' ');
   };
   let s = '';
@@ -779,17 +823,24 @@ function renderFan(svg, dates, getArr, opt){
   }
   dates.forEach((d, i) => {
     const di = dayInfo(d);
-    if (i === 0 || di.monday) s += `<text x="${x(i)}" y="${H-8}" text-anchor="middle">${i === 0 ? 'i dag' : di.dm}</text>`;
+    const tick = opt.months ? d.endsWith('-01') : di.monday;
+    if (i === 0 || tick) s += `<text x="${x(i)}" y="${H-8}" text-anchor="middle">${i === 0 ? 'i dag' : di.dm}</text>`;
   });
   // modellslutt
   let lab = 0;
-  for (const id of opt.ids){
+  for (const id of (opt.ids || [])){
     const ds = opt.per[id].dates;
     const lastI = dates.indexOf(ds[ds.length - 1]);
     if (lastI >= 0 && lastI < dates.length - 1){
       s += `<line x1="${x(lastI)}" x2="${x(lastI)}" y1="${T}" y2="${H-B}" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 3"/>`;
       s += `<text x="${x(lastI)+3}" y="${T+10+13*lab++}">${MODELS.find(m => m.id === id).name} slutt</text>`;
     }
+  }
+  if (opt.second){
+    const c2 = opt.second.color;
+    s += `<polygon points="${band('p10','p90',rows2)}" fill="${c2}" fill-opacity=".15"/>`;
+    s += `<polygon points="${band('p25','p75',rows2)}" fill="${c2}" fill-opacity=".25"/>`;
+    s += `<polyline points="${rows2.map((r, i) => r.n ? `${x(i)},${y(r.p50)}` : '').filter(Boolean).join(' ')}" fill="none" stroke="${c2}" stroke-width="2" stroke-dasharray="5 3"/>`;
   }
   s += `<polygon points="${band('p10','p90')}" fill="${color}" fill-opacity=".15"/>`;
   s += `<polygon points="${band('p25','p75')}" fill="${color}" fill-opacity=".3"/>`;
@@ -822,7 +873,7 @@ function renderBars(svg, dates, getArr, opt){
     if (i === 0 || di.monday) s += `<text x="${x(i) + bw/2}" y="${H-8}" text-anchor="middle">${i === 0 ? 'i dag' : di.dm}</text>`;
   });
   let lab = 0;
-  for (const id of opt.ids){
+  for (const id of (opt.ids || [])){
     const ds = opt.per[id].dates;
     const lastI = dates.indexOf(ds[ds.length - 1]);
     if (lastI >= 0 && lastI < dates.length - 1){
@@ -846,6 +897,152 @@ function niceStep(raw){
   const p = Math.pow(10, Math.floor(Math.log10(raw || 1)));
   for (const m of [1, 2, 5, 10]) if (raw <= m * p) return m * p;
   return 10 * p;
+}
+
+// ---------- langtidsutsikt: SEAS5 og tidligere vintre (ERA5) ----------
+const LONG_THR = [10, 30, 50, 100];
+function seasonYear(){ const [y, m] = todayStr().split('-').map(Number); return m >= 7 ? y : y - 1; }
+function locQuery(loc){
+  let q = `?latitude=${loc.lat}&longitude=${loc.lon}`;
+  if (loc.elev !== null && loc.elev !== undefined && loc.elev !== '') q += `&elevation=${loc.elev}`;
+  return q + `&wind_speed_unit=ms&timezone=${encodeURIComponent(TZ)}`;
+}
+async function fetchJson(u){
+  const r = await fetch(u);
+  let j; try { j = await r.json(); } catch(e){ throw new Error('ugyldig svar (HTTP ' + r.status + ')'); }
+  if (!r.ok || j.error) throw new Error(j.reason || ('HTTP ' + r.status));
+  return j;
+}
+async function fetchSeas5(loc){
+  const j = await fetchJson(`${SEAS_API}${locQuery(loc)}&models=ecmwf_seas5&forecast_days=215&hourly=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m`);
+  return parseEnsemble(j);
+}
+// Tidligere vintre endrer seg ikke, så ERA5-data lagres i nettleseren (IndexedDB).
+// Ett kall koster ca. 360 av Open-Meteos 600 forespørsler per minutt (og 10 000 per døgn).
+function idb(){
+  return new Promise((ok, bad) => {
+    const r = indexedDB.open('snosjanse', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('era5');
+    r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error);
+  });
+}
+async function idbGet(k){ try { const db = await idb(); return await new Promise(ok => { const q = db.transaction('era5').objectStore('era5').get(k); q.onsuccess = () => ok(q.result); q.onerror = () => ok(undefined); }); } catch(e){ return undefined; } }
+async function idbSet(k, v){ try { const db = await idb(); db.transaction('era5', 'readwrite').objectStore('era5').put(v, k); } catch(e){} }
+async function fetchEra5(loc, onWait){
+  const sy = seasonYear();
+  const u = `${ARCH_API}${locQuery(loc)}&start_date=${sy - 35}-09-01&end_date=${sy}-06-30&hourly=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m`;
+  const hit = await idbGet(u);
+  if (hit) return hit;
+  let j;
+  try { j = await fetchJson(u); }
+  catch(e){ // trolig grensen per minutt: vent og prøv én gang til
+    if (onWait) onWait();
+    await new Promise(r => setTimeout(r, 65000));
+    j = await fetchJson(u);
+  }
+  const h = j.hourly || {};
+  const out = { time: h.time || [], T: h.temperature_2m, RH: h.relative_humidity_2m, P: h.precipitation, U: h.wind_speed_10m };
+  idbSet(u, out);
+  return out;
+}
+// Kjør én serie (tidspunkter + verdier) fra startsnødekket; returnerer {dato: dybde kl. 12}
+function runSeries(pack0, times, get, dts){
+  const p = clonePack(pack0), out = {};
+  let lastT = null;
+  for (let i = 0; i < times.length; i++){
+    const v = get(i);
+    if (v.T != null) lastT = v.T;
+    if (lastT == null) continue;
+    stepPack(p, times[i], lastT, v.RH, v.P, v.U, dts ? dts[i] : 1);
+    if (times[i].endsWith('T12:00')) out[times[i].slice(0, 10)] = packDepthCm(p);
+  }
+  return out;
+}
+function computeLong(entry, lng){
+  const nk = nowKey();
+  const sp = entry.spin && entry.spin.data;
+  const pack0 = sp ? spinupPack(sp, nk) : newPack();
+  const res = { seas: {}, clim: {}, dates: [], nSeas: 0, nClim: 0, start: packDepthCm(pack0), spinOk: !!sp };
+  let endDate = `${seasonYear() + 1}-06-30`;
+  // SEAS5
+  if (lng.seas && lng.seas.data){
+    const d = lng.seas.data;
+    const start = d.time.findIndex(t => t >= nk);
+    if (start >= 0){
+      const times = d.time.slice(start), dts = stepHours(d.time).slice(start);
+      for (const id of Object.keys(d.members)){
+        const M = d.members[id];
+        if (!M.temperature_2m || !M.precipitation) continue;
+        const o = runSeries(pack0, times, k => ({ T: M.temperature_2m[start+k], RH: M.relative_humidity_2m ? M.relative_humidity_2m[start+k] : null, P: M.precipitation[start+k], U: M.wind_speed_10m ? M.wind_speed_10m[start+k] : null }), dts);
+        for (const [dt, v] of Object.entries(o)) (res.seas[dt] = res.seas[dt] || []).push(v);
+        res.nSeas++;
+      }
+      endDate = times[times.length - 1].slice(0, 10);
+    }
+  }
+  // Tidligere vintre: samme kalenderdatoer, været fra hver vinter i ERA5
+  if (lng.era && lng.era.data){
+    const e = lng.era.data, idx = new Map(e.time.map((t, i) => [t, i]));
+    const sy = seasonYear();
+    // målt tidsrekke for inneværende sesong (hver time fra nå til endDate)
+    const target = [];
+    for (let t = Date.parse(nk + ':00Z'), end = Date.parse(endDate + 'T23:00:00Z'); t <= end; t += 3600e3)
+      target.push(new Date(t).toISOString().slice(0, 16));
+    for (let y = sy - 35; y < sy; y++){
+      const off = sy - y;
+      const map = target.map(t => idx.get((+t.slice(0, 4) - off) + t.slice(4)));
+      if (map.filter(i => i !== undefined).length < target.length * 0.95) continue;
+      const o = runSeries(pack0, target, k => { const i = map[k]; return i === undefined ? { T: null, RH: null, P: 0, U: null } : { T: e.T[i], RH: e.RH ? e.RH[i] : null, P: e.P[i], U: e.U ? e.U[i] : null }; });
+      for (const [dt, v] of Object.entries(o)) (res.clim[dt] = res.clim[dt] || []).push(v);
+      res.nClim++;
+    }
+  }
+  res.dates = [...new Set([...Object.keys(res.seas), ...Object.keys(res.clim)])].sort();
+  return res;
+}
+async function loadLong(force){
+  if (!current) return;
+  const { loc, entry } = current;
+  if (entry.long && !force){ renderLong(); return; }
+  $('longStatus').innerHTML = '<span class="spin"></span>Henter SEAS5 og værdata for 35 tidligere vintre (ca. 12 MB første gang per sted) …';
+  const lng = {};
+  await Promise.all([
+    fetchSeas5(loc).then(d => lng.seas = { data: d }, e => lng.seas = { error: e.message || String(e) }),
+    fetchEra5(loc, () => { if (current.entry === entry) $('longStatus').innerHTML = '<span class="spin"></span>Open-Meteo-grensen er nådd, prøver igjen om ett minutt …'; }).then(d => lng.era = { data: d }, e => lng.era = { error: e.message || String(e) }),
+  ]);
+  if (current.entry !== entry) return;
+  $('longStatus').innerHTML = '<span class="spin"></span>Kjører snømodellen …';
+  await new Promise(r => setTimeout(r, 20));
+  entry.long = { src: lng, res: computeLong(entry, lng) };
+  renderLong();
+}
+function renderLong(){
+  const box = $('longBody');
+  const entry = current && current.entry;
+  if (!entry || !entry.long){ box.style.display = 'none'; $('longStatus').innerHTML = ''; return; }
+  box.style.display = '';
+  const { src, res } = entry.long;
+  const errs = [];
+  if (src.seas.error) errs.push('SEAS5: ' + esc(src.seas.error));
+  if (src.era.error) errs.push('tidligere vintre: ' + esc(src.era.error));
+  $('longStatus').innerHTML = `Start: ${Math.round(res.start)} cm snø nå${res.spinOk ? ' (simulert fra 1.9)' : ' (innkjøring feilet, starter uten snø)'} · SEAS5: ${res.nSeas} medlemmer · tidligere vintre: ${res.nClim} (${seasonYear() - 35}/${String(seasonYear() - 34).slice(2)}–${seasonYear() - 1}/${String(seasonYear()).slice(2)})` +
+    (errs.length ? ` · <span class="err">${errs.join(' · ')}</span>` : '');
+  const dates = res.dates;
+  renderFan($('chartLong'), dates, d => res.seas[d] || [], { unit:'cm', min0:true, months:true,
+    second: { get: d => res.clim[d] || [], color:'#8a8f98' } });
+  // tabell: 1. og 15. i hver måned
+  const pick = dates.filter((d, i) => i > 0 && (d.endsWith('-01') || d.endsWith('-15')));
+  const MON = ['jan','feb','mar','apr','mai','jun','jul','aug','sep','okt','nov','des'];
+  const lab = d => `${+d.slice(8)}. ${MON[+d.slice(5, 7) - 1]}`;
+  const cell = (a, v) => { const p = prob(a, v); const c = cellColor(p); return p === null ? "<td class=\"v\">–</td>" : `<td class="v" style="background:${c.bg};color:${c.fg}">${fmtP(p)}</td>`; };
+  let h = '<thead><tr><th rowspan="2" class="lab">Dato</th><th colspan="2">Median (cm)</th>' + LONG_THR.map(v => `<th colspan="2">≥ ${v} cm (%)</th>`).join('') + '</tr><tr>' +
+    ['', ...LONG_THR].map(() => '<th class="sub">SEAS5</th><th class="sub">Vanlig</th>').join('') + '</tr></thead><tbody>';
+  for (const d of pick){
+    const a = res.seas[d] || [], c = res.clim[d] || [];
+    const md = x => x.length ? Math.round(pct(x, .5)) : '–';
+    h += `<tr><th class="lab">${lab(d)}</th><td class="v">${md(a)}</td><td class="v">${md(c)}</td>` + LONG_THR.map(v => cell(a, v) + cell(c, v)).join('') + '</tr>';
+  }
+  $('longTable').innerHTML = h + '</tbody>';
 }
 
 // ---------- legg til sted ----------
@@ -915,6 +1112,9 @@ $('elev').onchange = () => {
   refresh();
 };
 $('refresh').onclick = () => refresh(true);
+$('longBtn').onclick = () => loadLong(true);
+$('longAuto').checked = store.get('snosjanse.longAuto', false);
+$('longAuto').onchange = () => { store.set('snosjanse.longAuto', $('longAuto').checked); if ($('longAuto').checked) loadLong(); };
 $('perModel').onchange = () => { st.perModel = $('perModel').checked; store.set('snosjanse.perModel', st.perModel); render(); };
 window.addEventListener('hashchange', () => {
   const id = location.hash.slice(1);

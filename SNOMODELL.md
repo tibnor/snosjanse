@@ -88,14 +88,30 @@ Ensembleprognosene starter i dag, men snødybden avhenger av hele sesongen før.
 1. Open-Meteos vanlige prognose-API med `past_days=92`.
 2. Modellenes egen snødybde ved start, med antatt tetthet 250 kg/m³.
 
+## 5. Lenger frem: EC46, SEAS5 og tidligere vintre
+
+Treffsikkerheten for enkeltdøgn forsvinner etter omtrent 2 uker. Snødekket husker likevel hele vinteren, så sannsynligheten for snødybde senere i sesongen avhenger mye av hvor mye snø som ligger nå og av vanlig vintervær. Siden bruker tre kilder for å se lenger frem:
+
+1. **ECMWF EC46** (utvidet prognose, 51 medlemmer, 46 døgn, 6 timer): brukes i hovedvisningen på dager etter at ECMWF IFS ensemble slutter.
+2. **ECMWF SEAS5** (sesongprognose, 51 medlemmer, ca. 7 måneder, 6 timer): snømodellen kjøres fra dagens simulerte snødekke og ut sesongen.
+3. **Tidligere vintre** (*Ensemble Streamflow Prediction*, ESP; Day 1985, brukt operasjonelt av blant andre NWS og NVE): snømodellen kjøres fra dagens snødekke med timesdata fra ERA5 for de samme kalenderdatoene i hver av de 35 siste vintrene. Det viser hva et vanlig år gir fra dagens utgangspunkt.
+
+Sammenligningen mellom SEAS5 og tidligere vintre viser om sesongprognosen tilfører noe. Treffsikkerheten til sesongprognoser i Nord-Europa er lav, litt bedre for vintertemperatur (NAO) enn for nedbør. Når SEAS5 ligger tett på tidligere vintre, er det det ærlige svaret.
+
+Snømodellen tar nå et tidssteg i timer (`dt`), slik at den kan kjøres på 6-timersdata. Smelting, gjenfrysing og setning skaleres med `dt`.
+
 ## Kjente begrensninger
 
 * Nedbøren er ikke høydejustert: bare temperaturen nedskaleres. Orografisk forsterkning mangler, så nedbøren er trolig for lav høyt til fjells.
 * Ingen snøfokk, ingen skog eller avskjæring, ingen strålingsterm i smeltingen.
 * Det er ikke gjort noen kalibrering mot norske målinger. Neste steg kan være å sammenligne med seNorge eller xgeo.no for noen stasjoner.
 * RH nedskaleres ikke med høyden.
+* ERA5 (ca. 30 km) og SEAS5 har grovere nedbør enn de korte prognosene. Systematiske forskjeller i nedbør mellom ERA5 og SEAS5 er ikke korrigert.
 
 ## Referanser
+
+* Day, G. N. (1985). Extended streamflow forecasting using NWSRFS. *J. Water Resour. Plann. Manage.* 111, 157–170.
+* Johnson, S. J. mfl. (2019). SEAS5: the new ECMWF seasonal forecast system. *GMD* 12, 1087–1117.
 
 * Anderson, E. A. (1976). *A point energy and mass balance model of a snow cover.* NOAA Tech. Rep. NWS 19.
 * Anderson, E. A. (2006). *Snow Accumulation and Ablation Model – SNOW-17.* NWS.
