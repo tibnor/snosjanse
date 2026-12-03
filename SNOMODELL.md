@@ -1,0 +1,114 @@
+# Snømodellen i Snøsjanse – litteraturstudie og valg
+
+Dette dokumentet forklarer hvorfor den gamle utregningen ble byttet ut, hva litteraturen sier om hver del av en snømodell, og hvilke valg som er gjort i `index.html`.
+
+## Den gamle modellen
+
+* Snøandel: lineær overgang fra all snø ved 0 °C til alt regn ved +2 °C, kun ut fra temperatur.
+* Nysnø: fast forhold 1 mm nedbør = 1 cm snø (snø/vann-forhold 10:1).
+* Snødybde: modellenes egen snødybde i et 25–50 km rutepunkt, uten kobling til nysnøberegningen.
+
+Alle tre delene har svakheter som er godt beskrevet i litteraturen.
+
+## 1. Regn eller snø (fasefordeling)
+
+| Metode | Kilde | Kommentar |
+|---|---|---|
+| Én temperaturterskel (0–2 °C) | Klassisk, brukes i HBV og seNorge (0,5 °C) | Enkel, men terskelen varierer mye fra sted til sted |
+| Lineær overgang mellom to terskler | f.eks. den gamle modellen | Gir blandet nedbør, men tar ikke hensyn til luftfuktighet |
+| Våttemperatur eller isbulb-temperatur | Anderson 1968; Harder & Pomeroy 2013 | Tar hensyn til fordampningsavkjøling av fallende nedbør |
+| Logistisk regresjon på T og RH | Froidurot mfl. 2014; **Jennings mfl. 2018** | Bygget på 17,8 mill. observasjoner på den nordlige halvkule |
+
+Funn:
+
+* **Jennings mfl. (2018, Nature Communications 9:1148)**: 50 %-terskelen er i snitt +1,0 °C, men varierer fra 0,7 °C ved 90–100 % RH til 4,5 °C ved 40–50 % RH. Metoder som bruker luftfuktighet var bedre enn metoder som bare bruker temperatur. Den bivariate logistiske modellen var best av metodene som ble sammenlignet.
+* **Jennings & Molotch (2019, HESS 23:3765)**: valg av fasemetode gir store utslag i simulert snømengde, særlig i milde og tørre klima.
+* **Harder & Pomeroy (2014)**: valg av fasemetode ga opptil 160 mm forskjell i årlig maks SWE og 36 døgns forskjell i hvor lenge snøen ble liggende.
+* Nyere maskinlæringsstudier (bl.a. HESS 29:1135, 2025) finner at nær-bakken-meteorologi alene gir en øvre grense for treffsikkerheten. Metoder med fuktighet er likevel jevnt over bedre enn metoder med bare temperatur.
+
+**Valg:** Jennings mfl. (2018), bivariat logistisk modell:
+
+```
+P(snø) = 1 / (1 + exp(−10,04 + 1,41·T + 0,09·RH))      T i °C, RH i %
+```
+
+Koeffisientene er hentet fra sekundærkilder som bruker modellen (Frontiers in Earth Science 2020, doi 10.3389/feart.2020.00186; SnowModel-varianter). Hvis RH mangler, brukes en logistisk kurve med samme helning rundt +1,0 °C.
+
+## 2. Hvor mange cm blir det (nysnøtetthet / snø-vann-forhold)
+
+* **Baxter mfl. (2005, Weather and Forecasting 20:729)**: klimatologi for 7760 stasjoner i USA. Forholdet 10:1 er ofte ikke riktig, verken som snitt eller for enkelthendelser.
+* **Roebber mfl. (2003)**: temperatur er viktigste faktor. Fuktighet er sekundært, men vind og pakking ved bakken teller også.
+* **Hedstrom & Pomeroy (1998)**: tetthet som funksjon av lufttemperatur, R² = 0,84.
+* **Pahaut (1976) / Vionnet mfl. (2012, Crocus, GMD 5:773)**: tetthet ut fra lufttemperatur og vind, laget ut fra data fra Col de Porte (1325 moh., Alpene).
+* **Helfricht mfl. (2018, HESS 22:2655)**: testet sju parametriseringer mot automatiske målinger i høyfjellet. Ingen var helt gode, og de fleste overvurderte tettheten.
+
+**Valg:** Crocus/Pahaut, fordi den tar med vind. Det er viktig langs kysten og i fjellet:
+
+```
+ρ_ny = max(50, 109 + 6·(T − 0 °C) + 26·√U)   kg/m³,  U = vind i 10 m (m/s)
+```
+
+T over 0 °C settes til 0. Gir omtrent 2 cm/mm for kald snø i stille vær og 0,6 cm/mm for mild, vindpakket snø, mot fast 1 cm/mm før.
+
+## 3. Snødybde over tid: setning, smelting og regn på snø
+
+Tre familier av snødekkemodeller:
+
+1. **Fysiske flerlagsmodeller** (Crocus, SNOWPACK, SNTHERM) med full energibalanse. Svært gode, men de trenger stråling, skydekke og mye mer, og er for tunge for en nettside som kjører 100 ensemblemedlemmer.
+2. **Middels kompliserte modeller** (SNOW-17, seNorge, HBV) med graddøgnsmelting og en enkel setningsmodell. Brukes operasjonelt (seNorge/NVE i Norge, SNOW-17 i NWS i USA).
+3. **Bare akkumulering**, som den gamle modellen.
+
+Funn:
+
+* **seNorge (Saloranta 2012, TC 6:1323; v1.1.1 2014, NVE-rapport 6/2014)**: 1 km grid for hele Norge, med graddøgnsmelting med sesongvariasjon, gjenfrysing, vannholdekapasitet og en setningsmodell for snødybde. Terskel 0,5 °C for regn/snø. Snødybden ble overvurdert på de høyeste stasjonene fordi setningsmodellen ga for høy tetthet.
+* **Anderson (1976) / SNOW-17**: setning fra vekten av snøen over (overlagring) og omdanning (nedbrytende metamorfose), med kraftig økning når snøen er våt. Den samme formuleringen ligger til grunn for snømodellene i CLM og seNorge.
+* **Hock (2003, J. Hydrol.)**: graddøgnsfaktoren øker med solinnstråling og synkende albedo, altså utover våren. En nyere studie for den nordlige halvkule rapporterer faktorer fra 0,5 til 20 mm/°C/døgn i litteraturen, med 3–5 mm/°C/døgn for dypere snødekker.
+
+**Valg:** en lagdelt modell på SNOW-17-/seNorge-nivå, kjørt time for time per ensemblemedlem:
+
+| Prosess | Formulering | Parametre |
+|---|---|---|
+| Lag | Nytt lag per døgn med snøfall, høyst 20 lag (de nederste slås sammen) | – |
+| Smelting | Graddøgn, M = k·(T − 0 °C), fra toppen. Varme fra regn: P·T·c_w/L_f | k = 2,5 mm/°C/d (desember) til 4,5 (juni), cosinus over året |
+| Gjenfrysing | CFR·k·(0 − T) (HBV) | CFR = 0,05 |
+| Vannholdekapasitet | Fritt vann ≤ CWH·SWE, overskudd renner ut (HBV) | CWH = 0,10 |
+| Overlagring | (1/ρ)dρ/dt = c1·W·exp(0,08·Ts − c2·ρ) | c1 = 0,026 cm⁻¹h⁻¹, c2 = 21 cm³/g |
+| Omdanning | c3·exp(c4·Ts)·exp(−46(ρ − ρd)), ×cx for våt snø | c3 = 0,005 h⁻¹, c4 = 0,10 °C⁻¹, cx = 23, ρd = 0,15 g/cm³ |
+| Maks tetthet | 550 kg/m³ | – |
+| Snøtemperatur Ts | min(T_luft, 0), med ett døgns treghet | – |
+
+Setningskonstantene er standardverdiene i SNOW-17 (Anderson 2006). De kunne ikke kontrolleres mot primærkilden i denne runden, så de bør sjekkes hvis modellen skal kalibreres. Sesongvariasjonen i graddøgnsfaktoren er et eget valg innenfor området Hock (2003) oppgir, i samme ånd som seNorge. Den er ikke kalibrert.
+
+Kontroll med syntetiske data: 50 mm nysnø ved −5 °C blir ca. 41 cm og setter seg til ca. 24 cm (210 kg/m³) etter 10 døgn. Ved +5 °C i april smelter ca. 20 mm SWE per døgn. Begge tallene ligger innenfor det litteraturen rapporterer.
+
+## 4. Snødekket ved start (innkjøring)
+
+Ensembleprognosene starter i dag, men snødybden avhenger av hele sesongen før. Modellenes egen snødybde er grov (25–50 km ruter, ofte feil høyde). Derfor simuleres snødekket fra **1. september** med timesdata (T, RH, nedbør, vind) fra Open-Meteos *Historical Forecast API*, nedskalert til samme punkt og høyde. Hvert ensemblemedlem starter fra dette snødekket. Reserveløsninger:
+
+1. Open-Meteos vanlige prognose-API med `past_days=92`.
+2. Modellenes egen snødybde ved start, med antatt tetthet 250 kg/m³.
+
+## Kjente begrensninger
+
+* Nedbøren er ikke høydejustert: bare temperaturen nedskaleres. Orografisk forsterkning mangler, så nedbøren er trolig for lav høyt til fjells.
+* Ingen snøfokk, ingen skog eller avskjæring, ingen strålingsterm i smeltingen.
+* Det er ikke gjort noen kalibrering mot norske målinger. Neste steg kan være å sammenligne med seNorge eller xgeo.no for noen stasjoner.
+* RH nedskaleres ikke med høyden.
+
+## Referanser
+
+* Anderson, E. A. (1976). *A point energy and mass balance model of a snow cover.* NOAA Tech. Rep. NWS 19.
+* Anderson, E. A. (2006). *Snow Accumulation and Ablation Model – SNOW-17.* NWS.
+* Baxter, M. A., Graves, C. E., Moore, J. T. (2005). A climatology of snow-to-liquid ratio for the contiguous United States. *Wea. Forecasting* 20, 729–744.
+* Froidurot, S. mfl. (2014). Sensitivity of precipitation phase over the Swiss Alps to different meteorological variables. *J. Hydrometeor.* 15.
+* Harder, P., Pomeroy, J. (2013, 2014). Estimating precipitation phase using a psychrometric energy balance method; Hydrological model uncertainty due to precipitation-phase partitioning methods. *Hydrol. Process.*
+* Hedstrom, N. R., Pomeroy, J. W. (1998). Measurements and modelling of snow interception in the boreal forest canopy. *Hydrol. Process.* 12, 1611–1625.
+* Helfricht, K. mfl. (2018). Obtaining sub-daily new snow density from automated measurements in high mountain regions. *HESS* 22, 2655–2668.
+* Hock, R. (2003). Temperature index melt modelling in mountain areas. *J. Hydrol.* 282, 104–115.
+* Jennings, K. S., Winchell, T. S., Livneh, B., Molotch, N. P. (2018). Spatial variation of the rain–snow temperature threshold across the Northern Hemisphere. *Nat. Commun.* 9, 1148.
+* Jennings, K. S., Molotch, N. P. (2019). The sensitivity of modeled snow accumulation and melt to precipitation phase methods across a climatic gradient. *HESS* 23, 3765–3786.
+* Pahaut, E. (1976). La métamorphose des cristaux de neige. *Monographies de la Météorologie Nationale* 96.
+* Roebber, P. J. mfl. (2003). Improving snowfall forecasting by diagnosing snow density. *Wea. Forecasting* 18.
+* Saloranta, T. M. (2012). Simulating snow maps for Norway: description and statistical evaluation of the seNorge snow model. *The Cryosphere* 6, 1323–1337.
+* Saloranta, T. M. (2014). New version (v.1.1.1) of the seNorge snow model and snow maps for Norway. NVE-rapport 6/2014.
+* Vionnet, V. mfl. (2012). The detailed snowpack scheme Crocus and its implementation in SURFEX v7.2. *GMD* 5, 773–791.
