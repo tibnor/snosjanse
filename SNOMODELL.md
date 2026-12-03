@@ -98,6 +98,27 @@ Treffsikkerheten for enkeltdøgn forsvinner etter omtrent 2 uker. Snødekket hus
 
 Sammenligningen mellom SEAS5 og tidligere vintre viser om sesongprognosen tilfører noe. Treffsikkerheten til sesongprognoser i Nord-Europa er lav, litt bedre for vintertemperatur (NAO) enn for nedbør. Når SEAS5 ligger tett på tidligere vintre, er det det ærlige svaret.
 
+### Biaskorreksjon av EC46 og SEAS5
+
+Open-Meteos sesong-API høydejusterer ikke dataene (elevation-parameteret har ingen effekt), og SEAS5 har grove ruter. Målt 3. desember 2026, som snitt av ensemblene sammenlignet med det høydejusterte ECMWF IFS-ensemblet:
+
+| Sted | SEAS5 − ECMWF ENS, døgn 1–3 | Døgn 8–14 | Nedbør over 14 døgn (SEAS5 / ENS) | EC46 − ENS, døgn 1–7 |
+|---|---|---|---|---|
+| Bogneset, 10 moh | −7,1 °C | −4,6 °C | 73 / 149 mm | −1,1 °C |
+| Almåslia, 389 moh | −6,5 °C | −4,3 °C | 66 / 165 mm | +0,2 °C |
+
+Avviket finnes allerede de første døgnene, mens begge prognosene har samme vær. Det er altså systematisk og ikke et prognosesignal. Uten korreksjon ga SEAS5 en median på 77 cm snø i mars ved sjøen på Bogneset, mot ca. 0 cm i tidligere vintre.
+
+Avviket mot ERA5-normalen på stedet (35 vintre) er svært stabilt fra måned til måned. For Bogneset gir rå SEAS5 −5,0, −4,6, −5,4 og −4,5 °C for desember–mars. Det passer med en fast høydefeil på rundt 700 m i ruta. Avviket mot ECMWF-ensemblet varierer derimot med ledetiden (−7,1 °C døgn 1–3, −4,6 °C døgn 8–14) og avhenger av været akkurat nå. Et første forsøk med 7-døgnsavviket overkorrigerte, og ga Almåslia en vinter 2 °C varmere enn normalt og ~0 cm snø hele vinteren.
+
+Korreksjon (mean bias correction, vanlig praksis for sesongprognoser; se f.eks. Manzanas mfl. 2019, *Clim. Dyn.*):
+
+* **SEAS5, temperatur**: forskyvning per kalendermåned, slik at ensemblesnittet hver måned er lik ERA5-normalen for de samme kalenderdagene på stedet. Avviket varierer selv med årstiden (Bogneset: ca. −4,9 °C om vinteren, −3,2 °C i april). Én konstant for hele perioden underkorrigerte derfor vinteren.
+* **SEAS5, nedbør**: faktor per kalendermåned (1/3–3) på samme måte.
+* **EC46**: avviket mot ECMWF IFS-ensemblet de første 7 døgnene (bare 0–1 °C). EC46 brukes bare fra døgn 15 til 46 i hovedvisningen.
+
+Konsekvens: uten SEAS5s egne tilbakeprognoser (hindcasts), som ikke finnes via Open-Meteo, kan et samlet varmt eller kaldt signal fra SEAS5 ikke skilles fra modellfeil, og det fjernes, måned for måned. Variasjonen innen hver måned og spredningen mellom medlemmene beholdes. Langtidsutsikten fra SEAS5 blir dermed i praksis en klimatologi med SEAS5s værmønstre. Forskjellen mot tidligere vintre er derfor liten og sier mer om usikkerhet enn om en spådom. SEAS5 og tidligere vintre er dermed direkte sammenlignbare.
+
 Snømodellen tar nå et tidssteg i timer (`dt`), slik at den kan kjøres på 6-timersdata. Smelting, gjenfrysing og setning skaleres med `dt`.
 
 ## Kjente begrensninger
