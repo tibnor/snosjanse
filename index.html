@@ -173,7 +173,7 @@
             <li><i>Regn eller snø</i>: sannsynlighet for snø ut fra både temperatur og luftfuktighet (Jennings mfl. 2018). Tørr luft gir snø ved høyere temperatur enn fuktig luft; ved 90–100 % fuktighet er 50 %-grensen ca. +1 °C.</li>
             <li><i>Nysnø i cm</i>: nysnøens tetthet ut fra temperatur og vind (Crocus, Vionnet mfl. 2012). Kald snø i stille vær blir lett og høy (opptil ca. 2 cm per mm); mild eller vindpakket snø blir tettere (ca. 0,6–0,8 cm per mm).</li>
             <li><i>Snødybde</i>: snøen setter seg under egen vekt og omdannes over tid (Anderson 1976, som i SNOW-17), smelter med en graddøgnsmodell med sesongvariasjon (2,5–4,5 mm/°C/døgn), og regn og smeltevann holdes delvis igjen og fryser på nytt (som i HBV).</li>
-            <li><i>Temperaturkorreksjon</i> (kan slås av): de globale modellene er i snitt ca. 1 °C for kalde i Norge, og mest når det ligger snø og temperaturen er rundt null, fordi modellenes egen snø holder 2 m-temperaturen nede. Uten korreksjon smelter snøen for sakte i prognosen. Korreksjonen er målt mot seNorge (NVE) for 18 punkter over ett år, og avhenger av modell, ledetid, prognosetemperatur, snø på bakken og nedbør (typisk +0,5 til +1,5 °C nær null). Temperaturen i tabellen er korrigert når valget er på.</li>
+            <li><i>Temperaturkorreksjon</i> (kan slås av): de globale modellene er i snitt ca. 1 °C for kalde i Norge, og mest når det ligger snø og temperaturen er rundt null, fordi modellenes egen snø holder 2 m-temperaturen nede. Uten korreksjon smelter snøen for sakte i prognosen. Korreksjonen er målt mot seNorge (NVE) for 18 punkter over ett år, og avhenger av modell, ledetid, prognosetemperatur, snø på bakken og nedbør (typisk +0,5 til +1,5 °C nær null). I tillegg måles et lokalt avvik for hvert sted: modellenes prognoser for de siste døgnene sammenlignes med temperaturen fra Open-Meteos arkiv av værmodellkjøringer (samme kilde som snødekket ved start, nær yr de første døgnene). Statuslinjen viser det lokale tillegget. Temperaturen i tabellen er korrigert når valget er på.</li>
             <li><i>Snødekket ved start</i>: simuleres fra 1. september med timesdata fra Open-Meteos arkiv av værmodellkjøringer for samme punkt og høyde. Hvis det feiler, startes det fra modellenes egen snødybde.</li>
           </ul>
           Detaljer og kilder står i <code>SNOMODELL.md</code>.</li>
@@ -197,12 +197,15 @@ const HIST_API = 'https://historical-forecast-api.open-meteo.com/v1/forecast';
 const FC_API = 'https://api.open-meteo.com/v1/forecast';
 const SEAS_API = 'https://seasonal-api.open-meteo.com/v1/seasonal';
 const ARCH_API = 'https://archive-api.open-meteo.com/v1/archive';
+const PREV_API = 'https://previous-runs-api.open-meteo.com/v1/forecast';
+// local: hvordan det lokale temperaturavviket måles (se localBias): 'prev' = tidligere kjøringer av den
+// deterministiske modellen på samme rutenett, 'own' = ensemblets egne siste døgn.
 const MODELS = [
-  { id:'ecmwf_ifs025', name:'ECMWF', full:'ECMWF IFS ensemble' },
-  { id:'gfs05',        name:'GEFS',  full:'NOAA GEFS 0,5°' },
-  { id:'gem_global',   name:'GEM',   full:'ECCC GEM ensemble' },
+  { id:'ecmwf_ifs025', name:'ECMWF', full:'ECMWF IFS ensemble', local:'prev', det:'ecmwf_ifs025' },
+  { id:'gfs05',        name:'GEFS',  full:'NOAA GEFS 0,5°', local:'own', pastDays:5 },
+  { id:'gem_global',   name:'GEM',   full:'ECCC GEM ensemble', local:'prev', det:'gem_global' },
   // EC46 brukes bare på dager der ECMWF IFS ensemble ikke har data (hvis begge er valgt)
-  { id:'ecmwf_ec46',   name:'EC46',  full:'ECMWF utvidet prognose (46 døgn)', api:SEAS_API, days:46, fill:'ecmwf_ifs025' },
+  { id:'ecmwf_ec46',   name:'EC46',  full:'ECMWF utvidet prognose (46 døgn)', api:SEAS_API, days:46, fill:'ecmwf_ifs025', local:'ecmwf_ifs025' },
 ];
 const THRESH = [
   { v:1,  label:'Noe snø (≥1 cm)' },
@@ -261,6 +264,7 @@ async function fetchModel(loc, model){
   if (loc.elev !== null && loc.elev !== undefined && loc.elev !== '') base += `&elevation=${loc.elev}`;
   base = base.replace(API, model.api || API);
   base += `&models=${model.id}&forecast_days=${model.days || FORECAST_DAYS}&wind_speed_unit=ms&timezone=${encodeURIComponent(TZ)}`;
+  if (model.pastDays) base += `&past_days=${model.pastDays}`;
   const tries = [
     'precipitation,snowfall,temperature_2m,relative_humidity_2m,wind_speed_10m,snow_depth',
     'precipitation,snowfall,temperature_2m,relative_humidity_2m,wind_speed_10m',
@@ -303,7 +307,11 @@ async function loadLoc(loc, force){
       try { entry.spin = { data: await fetchSpinup(loc) }; }
       catch(e){ entry.spin = { error: e.message || String(e) }; }
     })(),
+    (async () => {
+      try { entry.prev = await fetchPrevRuns(loc); } catch(e){ entry.prev = null; }
+    })(),
   ]);
+  try { entry.local = localBias(entry); } catch(e){ entry.local = {}; }
   const ifs = entry.models.ecmwf_ifs025 && entry.models.ecmwf_ifs025.data;
   for (const m of MODELS){
     const d = m.api === SEAS_API && entry.models[m.id] && entry.models[m.id].data;
@@ -342,6 +350,71 @@ async function fetchSpinup(loc){
     } catch(e){ lastErr = e; }
   }
   throw lastErr || new Error('ingen data');
+}
+
+// ---------- lokal temperaturkorreksjon ----------
+// Tidligere kjøringer (1 døgns ledetid) av de deterministiske modellene, siste LOCAL_DAYS døgn.
+const LOCAL_DAYS = 21, LOCAL_SHRINK = 0.8, LOCAL_CAP = 3, LOCAL_PRIOR_DAYS = 4;
+async function fetchPrevRuns(loc){
+  const dets = [...new Set(MODELS.map(m => m.det).filter(Boolean))];
+  let q = `?latitude=${loc.lat}&longitude=${loc.lon}`;
+  if (loc.elev !== null && loc.elev !== undefined && loc.elev !== '') q += `&elevation=${loc.elev}`;
+  q += `&models=${dets.join(',')}&hourly=temperature_2m_previous_day1&past_days=${LOCAL_DAYS}&forecast_days=1&timezone=${encodeURIComponent(TZ)}`;
+  const r = await fetch(PREV_API + q); const j = await r.json();
+  if (!r.ok || j.error) throw new Error(j.reason || ('HTTP ' + r.status));
+  const h = j.hourly || {}, out = { time: h.time || [] };
+  for (const d of dets) out[d] = h['temperature_2m_previous_day1_' + d] || (dets.length === 1 ? h.temperature_2m_previous_day1 : null);
+  return out;
+}
+// Snø på bakken (SWE > 5 mm) time for time i innkjøringen.
+function spinSnow(spin){
+  const p = newPack(), out = new Map();
+  let lastT = 0;
+  for (let i = 0; i < spin.time.length; i++){
+    const T = spin.T && spin.T[i] != null ? spin.T[i] : lastT; lastT = T;
+    stepPack(p, spin.time[i], T, spin.RH ? spin.RH[i] : null, spin.P ? spin.P[i] : 0, spin.U ? spin.U[i] : null);
+    out.set(spin.time[i], packSWE(p) > 5);
+  }
+  return out;
+}
+// Lokalt avvik (°C) per modell, i tillegg til tabellen i snomodell.js: snittet av
+// innkjøringstemperaturen (historisk prognose, samme kilde som snødekket) minus korrigert prognose de siste døgnene.
+// Ensemblets egne siste døgn (bare 3–5 tilgjengelig) krympes mot 0 med LOCAL_PRIOR_DAYS.
+function localBias(entry){
+  const sp = entry.spin && entry.spin.data, res = {};
+  if (!sp) return res;
+  const hT = new Map(), hP = new Map();
+  sp.time.forEach((t, i) => { if (sp.T[i] != null){ hT.set(t, sp.T[i]); hP.set(t, sp.P ? sp.P[i] : 0); } });
+  const snow = spinSnow(sp), nk = nowKey();
+  const resid = (model, times, F, lead) => {
+    let s = 0, n = 0;
+    for (let i = 0; i < times.length; i++){
+      const t = times[i], f = F[i];
+      if (t >= nk || f == null || !hT.has(t)) continue;
+      s += hT.get(t) - (f + tempCorr(model, lead, f, snow.get(t), hP.get(t) > 0.2)); n++;
+    }
+    return { s, n };
+  };
+  for (const m of MODELS){
+    let v = null;
+    if (m.local === 'prev' && entry.prev && entry.prev[m.det]){
+      const { s, n } = resid(m.id, entry.prev.time, entry.prev[m.det], 1.5);
+      if (n >= 7 * 24) v = { off: LOCAL_SHRINK * s / n, days: n / 24, src: 'prev' };
+    } else if (m.local === 'own'){
+      const d = entry.models[m.id] && entry.models[m.id].data;
+      if (d){
+        const ids = Object.keys(d.members);
+        const F = d.time.map((_, i) => { let a = 0, k = 0; for (const id of ids){ const x = d.members[id].temperature_2m && d.members[id].temperature_2m[i]; if (x != null){ a += x; k++; } } return k ? a / k : null; });
+        const { s, n } = resid(m.id, d.time, F, 0.5);
+        const days = n / 24;
+        if (n >= 24) v = { off: (s / n) * days / (days + LOCAL_PRIOR_DAYS), days, src: 'own' };
+      }
+    }
+    if (v) v.off = Math.max(-LOCAL_CAP, Math.min(LOCAL_CAP, v.off));
+    res[m.id] = v;
+  }
+  for (const m of MODELS) if (typeof m.local === 'string' && MODELS.some(x => x.id === m.local)) res[m.id] = res[m.local];
+  return res;
 }
 
 // ---------- snømodell (snomodell.js) ----------
@@ -403,6 +476,7 @@ function summarizeModel(entry, data, method, modelId){
   const sim = {};
   if (method === 'adj'){
     const dts = stepHours(time);
+    const lb = entry.local && entry.local[modelId], localOff = lb ? lb.off : 0;
     for (const id of memIds){
       const M = data.members[id];
       const P = M.precipitation, T = M.temperature_2m;
@@ -419,7 +493,7 @@ function summarizeModel(entry, data, method, modelId){
         let Ti = lastT;
         if (st.tcorr){
           const lead = (msOf(time[i]) - msOf(time[start])) / 864e5 + RUN_AGE;
-          Ti += tempCorr(modelId, lead, lastT, packSWE(pack) > 5, P[i] > 0.2);
+          Ti += tempCorr(modelId, lead, lastT, packSWE(pack) > 5, P[i] > 0.2) + localOff;
         }
         Tc[i] = Ti;
         nw[i] = stepPack(pack, time[i], Ti, RH ? RH[i] : null, P[i], U ? U[i] : null, dts[i]);
@@ -611,7 +685,10 @@ function render(){
     const s = per[m.id];
     const n = s && s.dates.length ? (s.daily[s.dates[0]] || []).length : 0;
     const off = r.data.tOffset;
-    return `${m.name}: ${n} medl., ${s ? s.dates.length : 0} døgn` + (off != null ? ` (temp. korrigert ${off > 0 ? '−' : '+'}${Math.abs(off).toFixed(1).replace('.', ',')} °C)` : '');
+    const lb = st.tcorr && st.method === 'adj' && entry.local && entry.local[m.id];
+    const f1 = x => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1).replace('.', ',');
+    return `${m.name}: ${n} medl., ${s ? s.dates.length : 0} døgn` + (off != null ? ` (temp. justert ${f1(-off)} °C mot ECMWF)` : '') +
+      (lb ? ` (lokalt ${f1(lb.off)} °C)` : '');
   }).filter(Boolean);
   const anyData = Object.values(entry.models).find(r => r.data);
   const gridElev = anyData ? anyData.data.elevation : null;

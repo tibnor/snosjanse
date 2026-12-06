@@ -8,3 +8,4 @@ Skript brukt til del 7 i `SNOMODELL.md`. Kjøres fra denne mappen. Data lagres i
 4. `AMP=0 node nvepar.js`: snømodellen drevet med seNorges eget pådriv, mot seNorges snømengde.
 5. `node ddf.js`: seNorges effektive smeltefaktor per måned og temperatur.
 6. `node e2e.js`: snømodellen drevet med prognoser (3 døgns ledetid), rå og korrigert. Leser `table_s.json` (glattet tabell).
+7. `python3 local.py`: stedsavhengig tillegg (siste 21 døgn mot historisk prognose), testet på de påfølgende døgnene.

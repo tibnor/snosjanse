@@ -160,15 +160,29 @@ Kryssvalidert (ett punkt utelatt om gangen), døgnmiddel, alle ledetider:
 
 Korreksjonen kan slås av på siden («Korriger temperatur»). Den gjør også nedbør rundt null oftere til regn, særlig ved kysten. På Bogneset falt «noe snø innen 3 døgn» fra 36 % til 15 % 6. desember 2026.
 
+**Lokalt tillegg.** Tabellen er lik for alle steder, men avviket varierer mye. I Almåslia var siden 6. desember 2026 1–3 °C kaldere enn yr for samme høyde (389 moh) de fleste av de neste 10 døgnene, selv med tabellkorreksjonen. Derfor legges det til et lokalt avvik per modell: 0,8 × snittet av (innkjøringstemperatur − korrigert prognose) de siste 21 døgnene, høyst ±3 °C. Innkjøringstemperaturen kommer fra historisk prognose, samme kilde som snødekket ved start. Den bygger på de første timene av hver kjøring av de beste regionale modellene og ligger nær yr. Prognosene er tidligere kjøringer med 1 døgns ledetid av deterministisk ECMWF IFS og GEM (Previous Runs API, samme rutenett som ensemblene). EC46 bruker ECMWF-verdien. GEFS-ensemblet (0,5°) var ca. 2 °C varmere enn deterministisk GFS i Almåslia, så der brukes ensemblets egne siste døgn (`past_days=5`, bare 3–5 døgn tilgjengelig), krympet mot 0 med faktoren døgn/(døgn + 4).
+
+Test (`kalibrering/local.py`), der tillegget fra 21 døgn brukes på det neste døgnet, for alle 18 punkter:
+
+| Gjennomsnittlig feil, 1,5 døgns ledetid | Rå | Tabell | Tabell + lokalt |
+|---|---|---|---|
+| ECMWF mot historisk prognose | 1,97 °C | 1,58 | 1,15 |
+| ECMWF mot seNorge | 1,58 | 1,37 | 1,29 |
+| ECMWF i Almåslia, mot historisk prognose | 2,32 | 1,74 | 1,05 |
+| GFS mot seNorge | 1,80 | 1,52 | 1,49 |
+| GEM mot seNorge | 1,19 | 1,14 | 1,22 |
+
+Historisk prognose er i snitt ca. 0,5 °C varmere enn seNorge. Med tillegget blir prognosene derfor ca. 0,5 °C varmere enn seNorge (og nærmere yr). I Almåslia ble medianen for de neste 10 døgnene 5 / 3 / 0 / 1 / −1 / −3 / −1 / 1 / 1 / 2 °C (yr: 4 / 3,0 / 0,3 / 1,8 / −0,5 / −4,3 / −1,4 / 2,0 / 2,8 / 3,9). Uten korreksjon var den 3 / 1 / −3 / −1 / −3 / −5 / −4 / −1 / 0 / 1 °C.
+
 **3. Innkjøringen gir mindre snø enn seNorge.** Med historisk prognose som pådriv gir modellen i snitt 37 mm mindre SWE enn seNorge (kyst og fjorddaler mest). Det skyldes pådrivet, ikke modellen (jf. punkt 1). Historisk prognose er varmere enn seNorge i fjorddaler og har ofte mindre nedbør, og seNorge-nedbøren er korrigert for at målerne fanger for lite. Dette er ikke korrigert ennå.
 
-Begrensninger: bare ett års prognoser. seNorge er selv en modell, med egne feil i fjorddaler og høyt til fjells. Korreksjonen er lik for alle steder, mens avviket varierer mye fra sted til sted (ECMWF på smeltedøgn: fra +0,9 °C på Voss til −4,7 °C i Tafjord).
+Begrensninger: bare ett års prognoser. seNorge er selv en modell, med egne feil i fjorddaler og høyt til fjells. Tabellen er lik for alle steder, mens avviket varierer mye fra sted til sted (ECMWF på smeltedøgn: fra +0,9 °C på Voss til −4,7 °C i Tafjord). Det lokale tillegget tar bare snittet, ikke hvordan avviket avhenger av været.
 
 ## Kjente begrensninger
 
 * Nedbøren er ikke høydejustert: bare temperaturen nedskaleres. Orografisk forsterkning mangler, så nedbøren er trolig for lav høyt til fjells.
 * Ingen snøfokk, ingen skog eller avskjæring, ingen strålingsterm i smeltingen.
-* Kalibreringen er gjort mot seNorge (del 7), ikke direkte mot snømålinger. Neste steg kan være stasjonsdata fra Frost (MET) og en stedsavhengig temperaturkorreksjon.
+* Kalibreringen er gjort mot seNorge (del 7), ikke direkte mot snømålinger. Neste steg kan være stasjonsdata fra Frost (MET) og et lokalt tillegg som avhenger av værtype (f.eks. snø/ikke snø).
 * RH nedskaleres ikke med høyden.
 * ERA5 (ca. 30 km) og SEAS5 har grovere nedbør enn de korte prognosene. Systematiske forskjeller i nedbør mellom ERA5 og SEAS5 er ikke korrigert.
 
