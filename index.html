@@ -115,6 +115,7 @@
       <span class="row" id="modelChecks" style="gap:12px"></span>
       <button class="btn" id="refresh">Oppdater</button>
       <label class="ctl"><input type="checkbox" id="perModel"> Vis hver modell</label>
+      <label class="ctl" title="Globale modeller er for kalde, særlig med snø på bakken rundt 0 °C. Korreksjonen er målt mot seNorge (NVE)."><input type="checkbox" id="tcorr"> Korriger temperatur</label>
     </div>
     <div class="status" id="status" style="margin-top:8px"></div>
   </section>
@@ -172,6 +173,7 @@
             <li><i>Regn eller snø</i>: sannsynlighet for snø ut fra både temperatur og luftfuktighet (Jennings mfl. 2018). Tørr luft gir snø ved høyere temperatur enn fuktig luft; ved 90–100 % fuktighet er 50 %-grensen ca. +1 °C.</li>
             <li><i>Nysnø i cm</i>: nysnøens tetthet ut fra temperatur og vind (Crocus, Vionnet mfl. 2012). Kald snø i stille vær blir lett og høy (opptil ca. 2 cm per mm); mild eller vindpakket snø blir tettere (ca. 0,6–0,8 cm per mm).</li>
             <li><i>Snødybde</i>: snøen setter seg under egen vekt og omdannes over tid (Anderson 1976, som i SNOW-17), smelter med en graddøgnsmodell med sesongvariasjon (2,5–4,5 mm/°C/døgn), og regn og smeltevann holdes delvis igjen og fryser på nytt (som i HBV).</li>
+            <li><i>Temperaturkorreksjon</i> (kan slås av): de globale modellene er i snitt ca. 1 °C for kalde i Norge, og mest når det ligger snø og temperaturen er rundt null, fordi modellenes egen snø holder 2 m-temperaturen nede. Uten korreksjon smelter snøen for sakte i prognosen. Korreksjonen er målt mot seNorge (NVE) for 18 punkter over ett år, og avhenger av modell, ledetid, prognosetemperatur, snø på bakken og nedbør (typisk +0,5 til +1,5 °C nær null). Temperaturen i tabellen er korrigert når valget er på.</li>
             <li><i>Snødekket ved start</i>: simuleres fra 1. september med timesdata fra Open-Meteos arkiv av værmodellkjøringer for samme punkt og høyde. Hvis det feiler, startes det fra modellenes egen snødybde.</li>
           </ul>
           Detaljer og kilder står i <code>SNOMODELL.md</code>.</li>
@@ -228,6 +230,7 @@ const st = {
   method: store.get('snosjanse.method', 'adj'),
   models: store.get('snosjanse.models', MODELS.map(m => m.id)),
   perModel: store.get('snosjanse.perModel', false),
+  tcorr: store.get('snosjanse.tcorr', true),
 };
 if (!locs.find(l => l.id === st.locId)) st.locId = locs[0].id;
 if (!store.get('snosjanse.ec46', false)){
@@ -342,7 +345,7 @@ async function fetchSpinup(loc){
 }
 
 // ---------- snømodell (snomodell.js) ----------
-const { SM, snowFrac, newSnowRho, ddf, newPack, clonePack, packSWE, packDepthCm, packFromDepth, stepPack } = window.SnowModel;
+const { SM, snowFrac, tempCorr, newSnowRho, ddf, newPack, clonePack, packSWE, packDepthCm, packFromDepth, stepPack } = window.SnowModel;
 // Kjør modellen gjennom innkjøringsdata fram til (ikke med) tidspunktet `until`.
 function spinupPack(spin, until){
   const p = newPack();
@@ -365,6 +368,8 @@ function startPack(entry, data, start, D){
   return packFromDepth(D && D[start] != null ? D[start] * 100 : 0);
 }
 
+const msOf = t => Date.parse(t + ':00Z');
+const RUN_AGE = 0.3;   // døgn: typisk alder på siste modellkjøring når prognosen hentes
 // Lengden (timer) på hvert tidssteg; verdien i et steg gjelder perioden før tidspunktet.
 function stepHours(time){
   const ms = time.map(t => Date.parse(t + ':00Z'));
@@ -376,7 +381,7 @@ function stepHours(time){
 
 // ---------- beregning ----------
 // Returnerer { dates:[...], daily:{date:[cm per medlem]}, temp:{...}, depth:{...} }
-function summarizeModel(entry, data, method){
+function summarizeModel(entry, data, method, modelId){
   const time = data.time;
   const nk = nowKey();
   let start = time.findIndex(t => t >= nk);
@@ -404,16 +409,23 @@ function summarizeModel(entry, data, method){
       if (!P || !T) continue;
       const RH = M.relative_humidity_2m, U = M.wind_speed_10m;
       const pack = startPack(entry, data, start, M.snow_depth);
-      const nw = new Array(time.length).fill(0), dp = new Array(time.length).fill(null);
+      const nw = new Array(time.length).fill(0), dp = new Array(time.length).fill(null), Tc = new Array(time.length).fill(null);
       let lastT = null;
       for (let i = start - 1; i >= 0; i--) if (T[i] != null){ lastT = T[i]; break; }
       for (let i = start; i <= last && i < time.length; i++){
         if (T[i] != null) lastT = T[i];
         if (lastT == null) continue;
-        nw[i] = stepPack(pack, time[i], lastT, RH ? RH[i] : null, P[i], U ? U[i] : null, dts[i]);
+        // temperaturkorreksjon (se snomodell.js): avhenger av ledetid, temperatur, snø på bakken og nedbør
+        let Ti = lastT;
+        if (st.tcorr){
+          const lead = (msOf(time[i]) - msOf(time[start])) / 864e5 + RUN_AGE;
+          Ti += tempCorr(modelId, lead, lastT, packSWE(pack) > 5, P[i] > 0.2);
+        }
+        Tc[i] = Ti;
+        nw[i] = stepPack(pack, time[i], Ti, RH ? RH[i] : null, P[i], U ? U[i] : null, dts[i]);
         dp[i] = packDepthCm(pack);
       }
-      sim[id] = { nw, dp };
+      sim[id] = { nw, dp, Tc };
     }
   }
   const res = { dates:[], daily:{}, temp:{}, depth:{} };
@@ -434,7 +446,7 @@ function summarizeModel(entry, data, method){
       if (!any) continue;
       let s = 0, ts = 0, tn = 0;
       for (const i of day.idx){
-        const t = T ? T[i] : null;
+        const t = method === 'adj' && sim[id].Tc[i] != null ? sim[id].Tc[i] : (T ? T[i] : null);
         if (t != null){ ts += t; tn++; }
         if (method === 'adj') s += sim[id].nw[i];
         else { const v = S[i]; if (v != null) s += v; }
@@ -537,6 +549,7 @@ function renderControls(){
   }
   for (const cb of mc.querySelectorAll('input')) cb.checked = st.models.includes(cb.value);
   $('perModel').checked = st.perModel;
+  $('tcorr').checked = st.tcorr;
   const loc = curLoc();
   $('elev').value = loc.elev ?? '';
 }
@@ -566,8 +579,8 @@ function computeAll(){
   for (const m of MODELS){
     const r = entry.models[m.id];
     if (r && r.data){
-      const mk = m.id + '|' + st.method + '|' + nowKey();
-      per[m.id] = entry.memo[mk] || (entry.memo[mk] = summarizeModel(entry, r.data, st.method));
+      const mk = m.id + '|' + st.method + '|' + st.tcorr + '|' + nowKey();
+      per[m.id] = entry.memo[mk] || (entry.memo[mk] = summarizeModel(entry, r.data, st.method, m.id));
     }
   }
   return per;
@@ -1107,6 +1120,7 @@ $('longBtn').onclick = () => loadLong(true);
 $('longAuto').checked = store.get('snosjanse.longAuto', false);
 $('longAuto').onchange = () => { store.set('snosjanse.longAuto', $('longAuto').checked); if ($('longAuto').checked) loadLong(); };
 $('perModel').onchange = () => { st.perModel = $('perModel').checked; store.set('snosjanse.perModel', st.perModel); render(); };
+$('tcorr').onchange = () => { st.tcorr = $('tcorr').checked; store.set('snosjanse.tcorr', st.tcorr); render(); };
 window.addEventListener('hashchange', () => {
   const id = location.hash.slice(1);
   if (locs.find(l => l.id === id) && id !== st.locId){ st.locId = id; renderTabs(); refresh(); }

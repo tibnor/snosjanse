@@ -32,6 +32,40 @@ function ddf(time){
   const doy = (m - 1) * 30.4 + d;
   return SM.ddfMin + (SM.ddfMax - SM.ddfMin) * 0.5 * (1 - Math.cos(2 * Math.PI * (doy - 355) / 365));
 }
+// Temperaturkorreksjon for ensembleprognosene (°C som legges til). Globale modeller er for kalde i Norge,
+// mest når det ligger snø og temperaturen er rundt null: modellenes egen snø holder 2 m-temperaturen nede.
+// Avvik mot seNorge (NVE, 1 km) for 18 punkter, okt. 2025–des. 2026, fra Open-Meteos tidligere kjøringer
+// av de deterministiske modellene. Se SNOMODELL.md, del 7.
+// Rader: ledetid 0,5 / 1,5 / 3,5 / 5,5 døgn. Kolonner: prognosetemperatur TC_T (°C). Lineær interpolasjon.
+const TC_T = [-5, -3, -1.25, 0.25, 2, 4.5, 8], TC_L = [0.5, 1.5, 3.5, 5.5];
+const TCORR = {
+  ecmwf: { snow: [[0.6, 0.7, 0.8, 0.6, 0.2, 0.1, 0.1], [1.1, 1.0, 1.1, 0.7, 0.4, 0.4, 0.4], [1.5, 1.2, 1.1, 0.7, 0.5, 0.3, 0.3], [1.5, 1.0, 1.1, 0.7, 0.4, 0.2, 0.2]],
+         bare: [[2.5, 2.1, 1.4, 0.7, 0.7, 0.8, 0.2], [2.5, 2.4, 1.4, 1.0, 0.9, 1.1, 0.3], [2.5, 2.5, 1.7, 1.2, 1.2, 1.2, 0.3], [2.5, 2.5, 1.7, 1.2, 1.2, 1.3, 0.3]] },
+  gfs: { snow: [[1.5, 1.4, 1.4, 0.9, 0.6, 0.2, 0.2], [1.9, 1.6, 1.5, 1.4, 0.7, 0.3, 0.3], [2.1, 1.9, 1.4, 1.0, 0.7, 0.2, 0.2], [2.1, 2.0, 1.5, 1.0, 0.7, -0.1, -0.1]],
+       bare: [[2.5, 1.9, 1.4, 1.4, 0.9, 0.9, 0.1], [2.5, 2.3, 1.6, 1.5, 1.2, 1.0, 0.1], [2.5, 2.5, 1.7, 1.4, 1.1, 1.0, 0.2], [2.5, 2.4, 1.9, 1.5, 1.2, 1.0, 0.1]] },
+  gem: { snow: [[0.1, 0.2, 0.3, 0.2, 0.0, -0.2, -0.2], [0.8, 0.2, 0.3, 0.5, 0.0, -0.2, -0.2], [1.1, 0.6, 0.4, 0.4, 0.0, -0.1, -0.1], [1.2, 0.9, 0.5, 0.5, 0.2, -0.2, -0.2]],
+       bare: [[1.1, 0.4, 0.3, 0.4, 0.1, 0.1, -0.1], [1.7, 0.6, 0.4, 0.6, 0.3, 0.3, 0.0], [2.1, 0.7, 0.7, 0.7, 0.5, 0.5, 0.1], [2.2, 0.8, 0.8, 0.8, 0.4, 0.5, 0.0]] },
+};
+// I timer med nedbør er lufta godt blandet og avviket mindre når det ligger snø (andel av korreksjonen).
+const TC_WET = { ecmwf: { snow: 0.6, bare: 1.0 }, gfs: { snow: 0.5, bare: 0.95 }, gem: { snow: 0.2, bare: 0.25 } };
+const TC_MODEL = { ecmwf_ifs025: 'ecmwf', ecmwf_ec46: 'ecmwf', gfs05: 'gfs', gem_global: 'gem' };
+function interp1(xs, ys, x){
+  if (x <= xs[0]) return ys[0];
+  const n = xs.length - 1;
+  if (x >= xs[n]) return ys[n];
+  let k = 0; while (x > xs[k + 1]) k++;
+  const w = (x - xs[k]) / (xs[k + 1] - xs[k]);
+  return ys[k] * (1 - w) + ys[k + 1] * w;
+}
+// model: modell-id fra index.html, lead: døgn siden modellkjøringen, T: prognosetemperatur,
+// snow: snø på bakken, wet: nedbør i timen
+function tempCorr(model, lead, T, snow, wet){
+  const k = TC_MODEL[model], t = TCORR[k];
+  if (!t || T == null) return 0;
+  const rows = snow ? t.snow : t.bare;
+  const c = interp1(TC_L, rows.map(r => interp1(TC_T, r, T)), lead);
+  return wet ? c * TC_WET[k][snow ? 'snow' : 'bare'] : c;
+}
 function newPack(){ return { L: [], liq: 0, Tp: 0 }; }   // L: lag nederst→øverst {swe mm, d m, age h}
 function clonePack(p){ return { L: p.L.map(l => ({...l})), liq: p.liq, Tp: p.Tp }; }
 function packSWE(p){ let s = 0; for (const l of p.L) s += l.swe; return s; }
@@ -98,5 +132,5 @@ function stepPack(p, time, T, RH, P, U, dt = 1){
   return newCm;
 }
 
-(typeof window !== "undefined" ? window : globalThis).SnowModel = { SM, snowFrac, newSnowRho, ddf, newPack, clonePack, packSWE, packDepthCm, packFromDepth, stepPack };
+(typeof window !== "undefined" ? window : globalThis).SnowModel = { SM, snowFrac, tempCorr, TCORR, newSnowRho, ddf, newPack, clonePack, packSWE, packDepthCm, packFromDepth, stepPack };
 })();

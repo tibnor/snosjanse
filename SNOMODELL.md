@@ -131,11 +131,44 @@ Samme snømodell (i `snomodell.js`, delt med prognosesiden) kjøres sesong for s
 * **Biaskorreksjon:** Open-Meteo korrigerer allerede (ukorrigert var ca. 3 °C for kaldt i Almåslia). Det var likevel ikke nok: standardavviket for vintertemperaturen varierte fra 3,7 til 6,4 °C mellom modellene, mot 5,1 i ERA5. Derfor korrigeres temperaturen i tillegg med trendbevarende kvantilkorreksjon (detrended quantile mapping, Cannon mfl. 2015) mot ERA5 for 1991–2020, måned for måned: modellens glidende 31-årsendring trekkes fra, kvantilen flyttes til ERA5-fordelingen, og endringen legges til igjen. Nedbøren skaleres med forholdet mellom månedssummene (0,5–2). Kontroll i Almåslia: etter korreksjonen gir alle sju modellene snø ≥ 10 cm påskedag i 90–100 % av årene 1992–2020, mot 93 % med ERA5. Endringen fram mot 2031–2050 er bevart (0,5–1,5 °C for januar–april).
 * **Påsken:** påskedag regnes ut med Meeus' algoritme. Sjansen for et gitt år Y beregnes fra alle modeller og alle vintre som slutter i Y ± 7 år, sjekket på datoen påsken faller i år Y. Det gir inntil 105 vintre. Et enkelt modellår er ikke en prognose for det året.
 
+## 7. Kalibrering mot seNorge og temperaturkorreksjon av prognosene (desember 2026)
+
+Utgangspunkt: snømodellen så ut til å smelte for lite i prognosene. Uten tilgang til stasjonsdata (Frost) er seNorge (NVE, 1 km, v2) brukt som referanse. seNorge drives av interpolerte målinger av temperatur og nedbør og er kalibrert mot norske snømålinger. Det er 18 punkter fra kyst til fjell (3–766 moh., Agder ikke med, Tromsø lengst nord) og vintrene 2018/19–2026/27. Skriptene ligger i `kalibrering/`.
+
+**1. Selve snømodellen er ikke problemet.** Med seNorges eget pådriv (døgntemperatur og døgnnedbør, jevnt fordelt over døgnet) gir snomodell.js 103 % av seNorges snømengde (SWE) i november–januar, 104 % i februar–mars og 95 % i april–juni. seNorges effektive smeltefaktor er 2,2–2,3 mm/°C/døgn i desember–januar og 2,3–4,6 i april–mai (høyest ved lave temperaturer), altså litt lavere enn i snomodell.js (2,5–4,3). Følsomhetstest: smeltefaktor × 1,2 gir 75 % av seNorge i april–juni, × 0,8 gir 121 %. Dagens verdier er derfor beholdt.
+
+**2. Prognosetemperaturene er for kalde.** Open-Meteos tidligere kjøringer av ECMWF IFS, GFS og GEM (deterministiske, oktober 2025–desember 2026) sammenlignet med seNorge-temperaturen for samme døgn:
+
+| Avvik prognose − seNorge | ECMWF | GFS | GEM |
+|---|---|---|---|
+| Alle døgn, 1 døgns ledetid | −0,9 °C | −0,9 °C | −0,3 °C |
+| Smeltedøgn med snø (seNorge > 0,5 °C og SWE > 5 mm), ledetid 0 / 1 / 3 / 5 døgn | −0,9 / −1,2 / −1,4 / −1,7 | −1,8 / −2,0 / −2,1 / −2,6 | −0,5 / −0,7 / −0,9 / −1,7 |
+
+Avviket er størst når det ligger snø og temperaturen er rundt null. Modellenes egen snø (og grove ruter med feil høyde og sjø) holder 2 m-temperaturen nede. En prognose på −1 °C med snø på bakken var i snitt +0,1 til +0,5 °C (ECMWF/GFS). Smeltingen som skjedde i virkeligheten, kom da ikke med i prognosen. Kontroll med ensemble-API-et (bare de siste 3–4 døgnene er tilgjengelige; tøværet 2.–4. desember 2026): ECMWF-ensemblet var 0,9 °C (Almåslia) og 2,6 °C (Bogneset) for kaldt. Historisk prognose (`historical-forecast-api`, brukt til innkjøringen) var derimot nær seNorge på smeltedøgn: +0,3 °C i snitt, men +1 til +2 °C i trange fjorddaler (Sunndalsøra, Tafjord) der seNorge fanger kalde luftsjøer.
+
+**Korreksjon** (`tempCorr` i `snomodell.js`): °C som legges til, slått opp i en tabell etter modell, ledetid (0,5, 1,5, 3,5 og 5,5+ døgn), prognosetemperatur (sju klasser fra under −4 til over 6 °C) og om medlemmets simulerte snødekke har over 5 mm SWE. Verdiene er snittavviket i hver klasse (minst 25 døgn, høyst ±2,5 °C). Raden for 5,5 døgn er glattet med raden for 3,5 døgn. I timer med nedbør er lufta godt blandet, og avviket er mindre når det ligger snø. Der ganges korreksjonen med 0,6 (ECMWF), 0,5 (GFS) og 0,2 (GEM) med snø, og 1,0, 0,95 og 0,25 uten snø, ut fra avviket på døgn med minst 5 mm. EC46 bruker ECMWF-tabellen (lengste ledetid), etter justeringen mot ECMWF IFS. GEFS-ensemblet (0,5°) bruker tabellen fra deterministisk GFS. Typisk korreksjon nær null med snø: +0,6–0,7 °C (ECMWF), +1,0–1,4 °C (GFS), +0,2–0,5 °C (GEM).
+
+Kryssvalidert (ett punkt utelatt om gangen), døgnmiddel, alle ledetider:
+
+| | Avvik rå → korrigert | MAE rå → korrigert |
+|---|---|---|
+| ECMWF, alle døgn | −0,90 → −0,11 °C | 1,67 → 1,50 °C |
+| ECMWF, snø og prognose −2 til +3 °C | −0,67 → +0,01 | 1,35 → 1,22 |
+| GFS, alle døgn | −0,90 → −0,02 | 1,88 → 1,67 |
+| GFS, snø og prognose −2 til +3 °C | −1,07 → +0,01 | 1,78 → 1,55 |
+| GEM, alle døgn | −0,29 → 0,00 | 1,33 → 1,29 |
+
+Korreksjonen kan slås av på siden («Korriger temperatur»). Den gjør også nedbør rundt null oftere til regn, særlig ved kysten. På Bogneset falt «noe snø innen 3 døgn» fra 36 % til 15 % 6. desember 2026.
+
+**3. Innkjøringen gir mindre snø enn seNorge.** Med historisk prognose som pådriv gir modellen i snitt 37 mm mindre SWE enn seNorge (kyst og fjorddaler mest). Det skyldes pådrivet, ikke modellen (jf. punkt 1). Historisk prognose er varmere enn seNorge i fjorddaler og har ofte mindre nedbør, og seNorge-nedbøren er korrigert for at målerne fanger for lite. Dette er ikke korrigert ennå.
+
+Begrensninger: bare ett års prognoser. seNorge er selv en modell, med egne feil i fjorddaler og høyt til fjells. Korreksjonen er lik for alle steder, mens avviket varierer mye fra sted til sted (ECMWF på smeltedøgn: fra +0,9 °C på Voss til −4,7 °C i Tafjord).
+
 ## Kjente begrensninger
 
 * Nedbøren er ikke høydejustert: bare temperaturen nedskaleres. Orografisk forsterkning mangler, så nedbøren er trolig for lav høyt til fjells.
 * Ingen snøfokk, ingen skog eller avskjæring, ingen strålingsterm i smeltingen.
-* Det er ikke gjort noen kalibrering mot norske målinger. Neste steg kan være å sammenligne med seNorge eller xgeo.no for noen stasjoner.
+* Kalibreringen er gjort mot seNorge (del 7), ikke direkte mot snømålinger. Neste steg kan være stasjonsdata fra Frost (MET) og en stedsavhengig temperaturkorreksjon.
 * RH nedskaleres ikke med høyden.
 * ERA5 (ca. 30 km) og SEAS5 har grovere nedbør enn de korte prognosene. Systematiske forskjeller i nedbør mellom ERA5 og SEAS5 er ikke korrigert.
 
@@ -157,6 +190,7 @@ Samme snømodell (i `snomodell.js`, delt med prognosesiden) kjøres sesong for s
 * Pahaut, E. (1976). La métamorphose des cristaux de neige. *Monographies de la Météorologie Nationale* 96.
 * Roebber, P. J. mfl. (2003). Improving snowfall forecasting by diagnosing snow density. *Wea. Forecasting* 18.
 * Saloranta, T. M. (2012). Simulating snow maps for Norway: description and statistical evaluation of the seNorge snow model. *The Cryosphere* 6, 1323–1337.
+* Saloranta, T. M. (2016). Operational snow mapping with simplified data assimilation using the seNorge snow model. *J. Hydrol.* 538, 314–325.
 * Saloranta, T. M. (2014). New version (v.1.1.1) of the seNorge snow model and snow maps for Norway. NVE-rapport 6/2014.
 * Cannon, A. J., Sobie, S. R., Murdock, T. Q. (2015). Bias correction of GCM precipitation by quantile mapping: How well do methods preserve changes in quantiles and extremes? *J. Climate* 28, 6938–6959.
 * Vionnet, V. mfl. (2012). The detailed snowpack scheme Crocus and its implementation in SURFEX v7.2. *GMD* 5, 773–791.
