@@ -174,7 +174,7 @@
             <li><i>Regn eller snø</i>: sannsynlighet for snø ut fra både temperatur og luftfuktighet (Jennings mfl. 2018). Tørr luft gir snø ved høyere temperatur enn fuktig luft; ved 90–100 % fuktighet er 50 %-grensen ca. +1 °C.</li>
             <li><i>Nysnø i cm</i>: nysnøens tetthet ut fra temperatur og vind (Crocus, Vionnet mfl. 2012). Kald snø i stille vær blir lett og høy (opptil ca. 2 cm per mm); mild eller vindpakket snø blir tettere (ca. 0,6–0,8 cm per mm).</li>
             <li><i>Snødybde</i>: snøen setter seg under egen vekt og omdannes over tid (Anderson 1976, som i SNOW-17), smelter med en graddøgnsmodell med sesongvariasjon (2,5–4,5 mm/°C/døgn), og regn og smeltevann holdes delvis igjen og fryser på nytt (som i HBV).</li>
-            <li><i>Temperaturkorreksjon</i> (kan slås av): de globale modellene er i snitt ca. 1 °C for kalde i Norge, og mest når det ligger snø og temperaturen er rundt null, fordi modellenes egen snø holder 2 m-temperaturen nede. Uten korreksjon smelter snøen for sakte i prognosen. Korreksjonen er målt mot seNorge (NVE) for 18 punkter over ett år, og avhenger av modell, ledetid, prognosetemperatur, snø på bakken og nedbør (typisk +0,5 til +1,5 °C nær null). I tillegg måles et lokalt avvik for hvert sted: modellenes prognoser for de siste døgnene sammenlignes med temperaturen fra Open-Meteos arkiv av værmodellkjøringer (samme kilde som snødekket ved start, nær yr de første døgnene). Statuslinjen viser det lokale tillegget. Til slutt forankres temperaturen de første sju døgnene i finmaskede prognoser: MET Nordic (1 km, ca. 2,5 døgn, samme grunnlag som yr og etterbehandlet med målinger, blant annet fra Netatmo) og ICON fra den tyske værtjenesten (7,5 døgn). Hvert ensemble flyttes 75 % av veien mot ankeret, mens spredningen mellom medlemmene beholdes; vekten avtar til null fra døgn 5 til 7. Målt mot Netatmo-stasjoner i Almåslia (Stordalen) og 12 stasjoner fra MET (Frost) på Sunnmøre gir dette 10–15 % mindre temperaturfeil. Spredningen mellom medlemmene økes også de første døgnene: ensemblene har bare 0,3–0,8 °C spredning det første døgnet, mens den målte feilen i et punkt er ca. 1,6 °C. Kalde medlemmer gjøres litt kaldere og milde litt mildere, slik at spredningen svarer til målt feil (1,6 °C etter ett døgn, 2,4 °C etter fem). Temperaturen i tabellen er korrigert når valget er på.</li>
+            <li><i>Temperaturkorreksjon</i> (kan slås av): de globale modellene er i snitt ca. 1 °C for kalde i Norge, og mest når det ligger snø og temperaturen er rundt null, fordi modellenes egen snø holder 2 m-temperaturen nede. Uten korreksjon smelter snøen for sakte i prognosen. Korreksjonen er målt mot seNorge (NVE) for 18 punkter over ett år, og avhenger av modell, ledetid, prognosetemperatur, snø på bakken og nedbør (typisk +0,5 til +1,5 °C nær null). I tillegg måles et lokalt avvik for hvert sted: modellenes prognoser for de siste døgnene sammenlignes med temperaturen fra Open-Meteos arkiv av værmodellkjøringer (samme kilde som snødekket ved start, nær yr de første døgnene). Statuslinjen viser det lokale tillegget. Til slutt forankres temperaturen de første sju døgnene i finmaskede prognoser: MET Nordic (1 km, ca. 2,5 døgn, samme grunnlag som yr og etterbehandlet med målinger, blant annet fra Netatmo) og ICON fra den tyske værtjenesten (7,5 døgn). Hvert ensemble flyttes et stykke mot ankeret: 75 % av veien det første døgnet, 50 % døgn 2–4 og deretter avtakende til null ved døgn 7. Vektene er valgt ut fra målt feil gjennom 13 måneder. Målt mot Netatmo-stasjoner i Almåslia (Stordalen) og 12 stasjoner fra MET (Frost) på Sunnmøre gir dette ca. 15 % mindre temperaturfeil det første døgnet og 4–10 % døgn 2–5. Spredningen mellom medlemmene økes også de første døgnene: ensemblene har bare 0,3–0,8 °C spredning det første døgnet, mens den målte feilen i et punkt er ca. 1,6 °C. Kalde medlemmer gjøres litt kaldere og milde litt mildere, slik at spredningen svarer til målt feil (1,6 °C etter ett døgn, 2,4 °C etter fem). Temperaturen i tabellen er korrigert når valget er på.</li>
             <li><i>Snødekket ved start</i>: simuleres fra 1. september med timesdata fra Open-Meteos arkiv av værmodellkjøringer for samme punkt og høyde. Hvis det feiler, startes det fra modellenes egen snødybde.</li>
           </ul>
           Detaljer og kilder står i <code>SNOMODELL.md</code>.</li>
@@ -401,7 +401,9 @@ const LOCAL_DAYS = 21, LOCAL_SHRINK = 0.8, LOCAL_CAP = 3, LOCAL_PRIOR_DAYS = 4;
 // Ankermodeller: finmaskede prognoser som ensemblenes middeltemperatur trekkes mot (se buildGuide).
 // MET Nordic (1 km, ca. 2,5 døgn, etterbehandlet med målinger fra bl.a. Netatmo) og ICON (DWD, 7,5 døgn).
 const GUIDES = ['icon_seamless', 'metno_nordic'];
-const GUIDE_W = 0.75, GUIDE_FULL = 5, GUIDE_END = 7;      // vekt, og døgn der vekten begynner å avta / er null
+// Vekt per ledetid (døgn), valgt ut fra målt feil over 13 måneder (kalibrering/anker.js): mest det første døgnet
+// (MET Nordic), halvparten døgn 2–4, deretter avtakende til null ved døgn 7.
+const GUIDE_L = [0, 1.5, 2.5, 4, 5.5, 7], GUIDE_WT = [0.75, 0.75, 0.5, 0.5, 0.35, 0], GUIDE_END = 7;
 const GUIDE_MET_FADE = [36, 60];                          // timer: MET Nordics andel av ankeret fases ut her
 async function fetchPrevRuns(loc){
   const dets = [...new Set(MODELS.map(m => m.det).filter(Boolean)), ...GUIDES];
@@ -508,7 +510,12 @@ function qnorm(p){
   const q = p - 0.5, r = q * q;
   return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5]) * q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
 }
-function guideWeight(lead){ return GUIDE_W * Math.max(0, Math.min(1, (GUIDE_END - lead) / (GUIDE_END - GUIDE_FULL))); }
+function guideWeight(lead){
+  if (lead >= GUIDE_END) return 0;
+  let k = 0; while (lead > GUIDE_L[k + 1]) k++;
+  const w = Math.max(0, (lead - GUIDE_L[k]) / (GUIDE_L[k + 1] - GUIDE_L[k]));
+  return GUIDE_WT[k] * (1 - w) + GUIDE_WT[k + 1] * w;
+}
 
 // ---------- snømodell (snomodell.js) ----------
 const { SM, snowFrac, tempCorr, newSnowRho, ddf, newPack, clonePack, packSWE, packDepthCm, packFromDepth, stepPack } = window.SnowModel;
