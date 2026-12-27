@@ -118,6 +118,7 @@
       <label class="ctl" title="Globale modeller er for kalde, særlig med snø på bakken rundt 0 °C. Korreksjonen er målt mot seNorge (NVE)."><input type="checkbox" id="tcorr"> Korriger temperatur</label>
     </div>
     <div class="status" id="status" style="margin-top:8px"></div>
+    <div class="status" id="runs" style="margin-top:4px"></div>
   </section>
 
   <section class="cards" id="kpis"></section>
@@ -173,7 +174,7 @@
             <li><i>Regn eller snø</i>: sannsynlighet for snø ut fra både temperatur og luftfuktighet (Jennings mfl. 2018). Tørr luft gir snø ved høyere temperatur enn fuktig luft; ved 90–100 % fuktighet er 50 %-grensen ca. +1 °C.</li>
             <li><i>Nysnø i cm</i>: nysnøens tetthet ut fra temperatur og vind (Crocus, Vionnet mfl. 2012). Kald snø i stille vær blir lett og høy (opptil ca. 2 cm per mm); mild eller vindpakket snø blir tettere (ca. 0,6–0,8 cm per mm).</li>
             <li><i>Snødybde</i>: snøen setter seg under egen vekt og omdannes over tid (Anderson 1976, som i SNOW-17), smelter med en graddøgnsmodell med sesongvariasjon (2,5–4,5 mm/°C/døgn), og regn og smeltevann holdes delvis igjen og fryser på nytt (som i HBV).</li>
-            <li><i>Temperaturkorreksjon</i> (kan slås av): de globale modellene er i snitt ca. 1 °C for kalde i Norge, og mest når det ligger snø og temperaturen er rundt null, fordi modellenes egen snø holder 2 m-temperaturen nede. Uten korreksjon smelter snøen for sakte i prognosen. Korreksjonen er målt mot seNorge (NVE) for 18 punkter over ett år, og avhenger av modell, ledetid, prognosetemperatur, snø på bakken og nedbør (typisk +0,5 til +1,5 °C nær null). I tillegg måles et lokalt avvik for hvert sted: modellenes prognoser for de siste døgnene sammenlignes med temperaturen fra Open-Meteos arkiv av værmodellkjøringer (samme kilde som snødekket ved start, nær yr de første døgnene). Statuslinjen viser det lokale tillegget. Til slutt forankres temperaturen de første sju døgnene i finmaskede prognoser: MET Nordic (1 km, ca. 2,5 døgn, samme grunnlag som yr og etterbehandlet med målinger, blant annet fra Netatmo) og ICON fra den tyske værtjenesten (7,5 døgn). Hvert ensemble flyttes 75 % av veien mot ankeret, mens spredningen mellom medlemmene beholdes; vekten avtar til null fra døgn 5 til 7. Målt mot Netatmo-stasjoner i Almåslia (Stordalen) og 12 stasjoner fra MET (Frost) på Sunnmøre gir dette 10–15 % mindre temperaturfeil. Temperaturen i tabellen er korrigert når valget er på.</li>
+            <li><i>Temperaturkorreksjon</i> (kan slås av): de globale modellene er i snitt ca. 1 °C for kalde i Norge, og mest når det ligger snø og temperaturen er rundt null, fordi modellenes egen snø holder 2 m-temperaturen nede. Uten korreksjon smelter snøen for sakte i prognosen. Korreksjonen er målt mot seNorge (NVE) for 18 punkter over ett år, og avhenger av modell, ledetid, prognosetemperatur, snø på bakken og nedbør (typisk +0,5 til +1,5 °C nær null). I tillegg måles et lokalt avvik for hvert sted: modellenes prognoser for de siste døgnene sammenlignes med temperaturen fra Open-Meteos arkiv av værmodellkjøringer (samme kilde som snødekket ved start, nær yr de første døgnene). Statuslinjen viser det lokale tillegget. Til slutt forankres temperaturen de første sju døgnene i finmaskede prognoser: MET Nordic (1 km, ca. 2,5 døgn, samme grunnlag som yr og etterbehandlet med målinger, blant annet fra Netatmo) og ICON fra den tyske værtjenesten (7,5 døgn). Hvert ensemble flyttes 75 % av veien mot ankeret, mens spredningen mellom medlemmene beholdes; vekten avtar til null fra døgn 5 til 7. Målt mot Netatmo-stasjoner i Almåslia (Stordalen) og 12 stasjoner fra MET (Frost) på Sunnmøre gir dette 10–15 % mindre temperaturfeil. Spredningen mellom medlemmene økes også de første døgnene: ensemblene har bare 0,3–0,8 °C spredning det første døgnet, mens den målte feilen i et punkt er ca. 1,6 °C. Kalde medlemmer gjøres litt kaldere og milde litt mildere, slik at spredningen svarer til målt feil (1,6 °C etter ett døgn, 2,4 °C etter fem). Temperaturen i tabellen er korrigert når valget er på.</li>
             <li><i>Snødekket ved start</i>: simuleres fra 1. september med timesdata fra Open-Meteos arkiv av værmodellkjøringer for samme punkt og høyde. Hvis det feiler, startes det fra modellenes egen snødybde.</li>
           </ul>
           Detaljer og kilder står i <code>SNOMODELL.md</code>.</li>
@@ -201,11 +202,16 @@ const PREV_API = 'https://previous-runs-api.open-meteo.com/v1/forecast';
 // local: hvordan det lokale temperaturavviket måles (se localBias): 'prev' = tidligere kjøringer av den
 // deterministiske modellen på samme rutenett, 'own' = ensemblets egne siste døgn.
 const MODELS = [
-  { id:'ecmwf_ifs025', name:'ECMWF', full:'ECMWF IFS ensemble', local:'prev', det:'ecmwf_ifs025' },
-  { id:'gfs05',        name:'GEFS',  full:'NOAA GEFS 0,5°', local:'own', pastDays:5 },
-  { id:'gem_global',   name:'GEM',   full:'ECCC GEM ensemble', local:'prev', det:'gem_global' },
+  { id:'ecmwf_ifs025', name:'ECMWF', meta:'ensemble-api.open-meteo.com/data/ecmwf_ifs025_ensemble', full:'ECMWF IFS ensemble', local:'prev', det:'ecmwf_ifs025' },
+  { id:'gfs05',        name:'GEFS',  meta:'ensemble-api.open-meteo.com/data/ncep_gefs05', full:'NOAA GEFS 0,5°', local:'own', pastDays:5 },
+  { id:'gem_global',   name:'GEM',   meta:'ensemble-api.open-meteo.com/data/cmc_gem_geps', full:'ECCC GEM ensemble', local:'prev', det:'gem_global' },
   // EC46 brukes bare på dager der ECMWF IFS ensemble ikke har data (hvis begge er valgt)
-  { id:'ecmwf_ec46',   name:'EC46',  full:'ECMWF utvidet prognose (46 døgn)', api:SEAS_API, days:46, fill:'ecmwf_ifs025', local:'ecmwf_ifs025' },
+  { id:'ecmwf_ec46',   name:'EC46',  meta:'seasonal-api.open-meteo.com/data/ecmwf_ec46', full:'ECMWF utvidet prognose (46 døgn)', api:SEAS_API, days:46, fill:'ecmwf_ifs025', local:'ecmwf_ifs025' },
+];
+// Ankermodellene (se buildGuide) har også metadata om kjøringene
+const GUIDE_META = [
+  { name:'MET Nordic', meta:'api.open-meteo.com/data/metno_nordic_pp' },
+  { name:'ICON', meta:'api.open-meteo.com/data/dwd_icon_eu' },
 ];
 const THRESH = [
   { v:1,  label:'Noe snø (≥1 cm)' },
@@ -322,6 +328,42 @@ async function loadLoc(loc, force){
   cache[key] = entry;
   return entry;
 }
+
+// ---------- modellkjøringer: siste og neste ----------
+// Open-Meteo oppgir for hver modell når siste kjøring startet (init), når den ble tilgjengelig (avail)
+// og hvor ofte modellen oppdateres. Neste kjøring ventes ett intervall etter at den forrige kom.
+let runMeta = null, runMetaAt = 0;
+async function fetchRunMeta(force){
+  if (!force && runMeta && Date.now() - runMetaAt < 10 * 60e3) return runMeta;
+  const list = [...MODELS.filter(m => m.meta), ...GUIDE_META];
+  const out = await Promise.all(list.map(async m => {
+    try {
+      const r = await fetch(`https://${m.meta}/static/meta.json`); const j = await r.json();
+      if (!r.ok || !j.last_run_initialisation_time) return null;
+      return { id: m.id || null, name: m.name, init: j.last_run_initialisation_time * 1e3, avail: j.last_run_availability_time * 1e3, every: j.update_interval_seconds * 1e3 };
+    } catch(e){ return null; }
+  }));
+  runMeta = out.filter(Boolean); runMetaAt = Date.now();
+  return runMeta;
+}
+function renderRuns(){
+  const el = $('runs'); if (!el) return;
+  if (!runMeta || !runMeta.length){ el.textContent = ''; return; }
+  const now = Date.now(), fetched = current && current.entry ? current.entry.fetchedAt.getTime() : now;
+  const hm = t => new Date(t).toLocaleTimeString('no-NO', { timeZone: TZ, hour:'2-digit', minute:'2-digit' });
+  const day = t => { const f = x => new Date(x).toLocaleDateString('en-CA', { timeZone: TZ }); const a = f(t), b = f(now);
+    if (a === b) return ''; const d = Math.round((Date.parse(a) - Date.parse(b)) / 864e5); return d === 1 ? 'i morgen ' : d === -1 ? 'i går ' : new Date(t).toLocaleDateString('no-NO', { timeZone: TZ, day:'numeric', month:'numeric' }) + ' '; };
+  const utc = t => String(new Date(t).getUTCHours()).padStart(2, '0');
+  let fresh = false;
+  const parts = runMeta.map(r => {
+    const next = r.avail + r.every, late = now > next + 5 * 60e3;
+    if (r.avail > fetched + 60e3) fresh = true;
+    const title = `Siste kjøring startet kl. ${utc(r.init)} UTC og kom ${day(r.avail)}${hm(r.avail)}. Oppdateres hver ${Math.round(r.every / 36e5)}. time.`;
+    return `<span title="${esc(title)}">${esc(r.name)} ${utc(r.init)} UTC, neste ${late ? 'ventes når som helst' : 'ca. ' + day(next) + hm(next)}</span>`;
+  });
+  el.innerHTML = 'Modellkjøringer: ' + parts.join(' · ') + (fresh ? ' · <b>nye data er kommet, trykk Oppdater</b>' : '');
+}
+setInterval(() => { fetchRunMeta().then(renderRuns).catch(() => {}); }, 5 * 60e3);
 
 // ---------- innkjøring av snødekket (fra 1. september til nå) ----------
 function todayStr(){ return nowKey().slice(0, 10); }
@@ -446,6 +488,26 @@ function buildGuide(entry){
   }
   return g;
 }
+// Spredning: ensemblene er for sikre på temperaturen i et punkt de første døgnene (0,3–0,8 °C spredning
+// mot ca. 1,6 °C målt feil i Almåslia). Mål for standardavviket per ledetid (døgn) er målt feil med anker,
+// se kalibrering/anker.js. Etter SPREAD_FULL døgn fases tillegget ut; da er ensemblenes egen spredning stor nok.
+const SPREAD_L = [0, 1, 2, 3, 5, 7], SPREAD_SD = [1.4, 1.6, 1.75, 1.9, 2.4, 2.8], SPREAD_FULL = 7, SPREAD_END = 10;
+function spreadTarget(lead){
+  let k = 0; while (k < SPREAD_L.length - 2 && lead > SPREAD_L[k + 1]) k++;
+  const w = Math.max(0, Math.min(1, (lead - SPREAD_L[k]) / (SPREAD_L[k + 1] - SPREAD_L[k])));
+  return (SPREAD_SD[k] * (1 - w) + SPREAD_SD[k + 1] * w) * Math.sqrt(Math.max(0, Math.min(1, (SPREAD_END - lead) / (SPREAD_END - SPREAD_FULL))));
+}
+// Standard normalfordelt kvantil (Acklam), til å fordele tillegget på medlemmene etter rang.
+function qnorm(p){
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239],
+        b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572],
+        c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783],
+        d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+  if (p < 0.02425){ const q = Math.sqrt(-2 * Math.log(p)); return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+  if (p > 1 - 0.02425) return -qnorm(1 - p);
+  const q = p - 0.5, r = q * q;
+  return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5]) * q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+}
 function guideWeight(lead){ return GUIDE_W * Math.max(0, Math.min(1, (GUIDE_END - lead) / (GUIDE_END - GUIDE_FULL))); }
 
 // ---------- snømodell (snomodell.js) ----------
@@ -510,21 +572,32 @@ function summarizeModel(entry, data, method, modelId){
     const lb = entry.local && entry.local[modelId], localOff = lb ? lb.off : 0;
     // Anker: hele ensemblet flyttes mot den finmaskede prognosen (spredningen beholdes).
     // Flyttingen er vekt × (anker − ensemblets korrigerte middel), der middelet bruker snødekket ved start.
-    const shift = new Array(time.length).fill(0);
-    if (st.tcorr && entry.guide && entry.guide.size){
+    // Spredning: hvert medlem får i tillegg et fast avvik z × infl[i], der z følger medlemmets rang (kalde
+    // medlemmer blir kaldere, milde mildere) og infl fyller opp ensemblets spredning til målt feil (spreadTarget).
+    const shift = new Array(time.length).fill(0), infl = new Array(time.length).fill(0), zMem = {};
+    if (st.tcorr){
       const snow0 = packSWE(startPack(entry, data, start, null)) > 5;
+      const rs = {}, rn = {};
       for (let i = start; i <= last && i < time.length; i++){
-        const g = entry.guide.get(time[i]); if (!g) continue;
         const lead = (msOf(time[i]) - msOf(time[start])) / 864e5 + RUN_AGE;
-        const w = guideWeight(lead) * g.w; if (w <= 0) continue;
-        let s = 0, n = 0;
+        if (lead > SPREAD_END) break;
+        let s = 0, q = 0, n = 0;
         for (const id of memIds){
           const M = data.members[id], T = M.temperature_2m && M.temperature_2m[i];
           if (T == null) continue;
-          s += T + tempCorr(modelId, lead, T, snow0, M.precipitation && M.precipitation[i] > 0.2) + localOff; n++;
+          const x = T + tempCorr(modelId, lead, T, snow0, M.precipitation && M.precipitation[i] > 0.2) + localOff;
+          s += x; q += x * x; n++;
+          if (lead <= 3){ rs[id] = (rs[id] || 0) + T; rn[id] = (rn[id] || 0) + 1; }
         }
-        if (n) shift[i] = w * (g.T - s / n);
+        if (n < 2) continue;
+        const mu = s / n, tg = spreadTarget(lead);
+        infl[i] = Math.sqrt(Math.max(0, tg * tg - Math.max(0, q / n - mu * mu)));
+        const g = entry.guide && entry.guide.get(time[i]);
+        if (g){ const w = guideWeight(lead) * g.w; if (w > 0) shift[i] = w * (g.T - mu); }
       }
+      // rang etter medlemmets middeltemperatur de tre første døgnene
+      const order = memIds.filter(id => rn[id]).sort((a, b) => rs[a] / rn[a] - rs[b] / rn[b]);
+      order.forEach((id, k) => { zMem[id] = qnorm((k + 0.5) / order.length); });
     }
     for (const id of memIds){
       const M = data.members[id];
@@ -542,7 +615,7 @@ function summarizeModel(entry, data, method, modelId){
         let Ti = lastT;
         if (st.tcorr){
           const lead = (msOf(time[i]) - msOf(time[start])) / 864e5 + RUN_AGE;
-          Ti += tempCorr(modelId, lead, lastT, packSWE(pack) > 5, P[i] > 0.2) + localOff + shift[i];
+          Ti += tempCorr(modelId, lead, lastT, packSWE(pack) > 5, P[i] > 0.2) + localOff + shift[i] + (zMem[id] || 0) * infl[i];
         }
         Tc[i] = Ti;
         nw[i] = stepPack(pack, time[i], Ti, RH ? RH[i] : null, P[i], U ? U[i] : null, dts[i]);
@@ -690,6 +763,7 @@ async function refresh(force){
     if (curLoc() !== loc) return;
     current = { loc, entry };
     render();
+    fetchRunMeta(force).then(renderRuns).catch(() => {});
     if (store.get('snosjanse.longAuto', false)) loadLong(); else renderLong();
   } catch(e){
     $('status').innerHTML = '<span class="err">Feil: ' + esc(e.message) + '</span>';
