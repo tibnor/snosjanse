@@ -13,3 +13,5 @@ Skript brukt til del 7 i `SNOMODELL.md`. Kjøres fra denne mappen. Data lagres i
 9. `NETATMO_TOKEN=... python3 netatmo.py`: timesmidler fra Netatmo-stasjoner innen 5 km fra Almåslia, og en felles serie (`frost/ALM.json`). Token med `read_station` fås på dev.netatmo.com.
 10. `node frost.js`: prognoser (rå, tabell, tabell + lokalt) mot målingene, per modell og ledetid.
 11. `node anker.js`: gevinsten av å forankre temperaturen i MET Nordic og ICON (del 8 i `SNOMODELL.md`). `ONLY=ALM` gir bare Almåslia.
+12. `S=2025-10-01 DIR=frost_long XV=cloud_cover,wind_speed_10m,precipitation python3 frost.py` og `S=2025-10 DIR=frost_long python3 netatmo.py`: det samme for 13 måneder. `DIR=frost_long FROM=2025-11-15T00:00 node anker.js` gir tallene i del 8.
+13. `FROST_ID=... python3 sno.py` og `node sno.js`: snømodellen mot målt snødybde på fire stasjoner, med ERA5, justert ERA5, analysen og målt temperatur som pådriv (del 9).

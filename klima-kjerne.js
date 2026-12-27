@@ -170,5 +170,31 @@ function easterDepth(depth, easterDate, mode){
   return m;
 }
 
-G.Klima = { easter, seasonIdx, idxDate, SEASON_DAYS, parseDaily, biasCorrection, applyCorrection, simulateSeasons, easterDepth };
+// Lokal justering av ERA5 mot en finmasket analyse (Open-Meteos historiske prognose; i Norden MET Nordic, 1 km).
+// ERA5 er 2–3 °C for kald om vinteren i dalene på Sunnmøre. Tillegget er `share` × snittet av (analyse − ERA5)
+// per kalendermåned i den felles perioden, for middel, maks og min hver for seg. Måneder med under 45 felles
+// døgn får 0. Bare en del av forskjellen brukes (share = 0,3): ERA5s avvik er mye mindre på nedbørsdøgn enn
+// på klare, kalde døgn, og analysen er selv for mild i dalbunner. 0,3 traff best mot målt snødybde på fire
+// stasjoner (kalibrering/sno.js, SNOMODELL.md del 9).
+function localOffsets(era, ref, from, share = 1){
+  const pos = new Map(ref.time.map((t, i) => [t, i])), out = { T: [], Tx: [], Tn: [], n: [] };
+  for (const k of ['T', 'Tx', 'Tn']){
+    const s = new Array(12).fill(0), n = new Array(12).fill(0);
+    for (let i = 0; i < era.time.length; i++){
+      const t = era.time[i]; if (t < from) continue;
+      const j = pos.get(t), a = era[k][i], b = j == null ? null : ref[k][j];
+      if (a == null || b == null) continue;
+      s[monthOf(t)] += b - a; n[monthOf(t)]++;
+    }
+    out[k] = s.map((v, m) => n[m] >= 45 ? share * Math.max(-6, Math.min(6, v / n[m])) : 0);
+    if (k === 'T') out.n = n;
+  }
+  return out;
+}
+function applyOffsets(era, off){
+  const f = k => era[k].map((v, i) => v == null ? v : v + off[k][monthOf(era.time[i])]);
+  return { ...era, T: f('T'), Tx: f('Tx'), Tn: f('Tn') };
+}
+
+G.Klima = { easter, seasonIdx, idxDate, SEASON_DAYS, parseDaily, biasCorrection, applyCorrection, simulateSeasons, easterDepth, localOffsets, applyOffsets };
 })(typeof window !== 'undefined' ? window : globalThis);

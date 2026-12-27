@@ -69,7 +69,7 @@ Funn:
 | Prosess | Formulering | Parametre |
 |---|---|---|
 | Lag | Nytt lag per døgn med snøfall, høyst 20 lag (de nederste slås sammen) | – |
-| Smelting | Graddøgn, M = k·(T − 0 °C), fra toppen. Varme fra regn: P·T·c_w/L_f | k = 2,5 mm/°C/d (desember) til 4,5 (juni), cosinus over året |
+| Smelting | Graddøgn, M = k·(T − 0 °C), fra toppen. Varme fra regn: P·T·c_w/L_f | k = 2,0 mm/°C/d (desember) til 3,6 (juni), cosinus over året. Snøfallet ganges med 1,2 (SCF). Begge er kalibrert mot målt snødybde, se del 9 |
 | Gjenfrysing | CFR·k·(0 − T) (HBV) | CFR = 0,05 |
 | Vannholdekapasitet | Fritt vann ≤ CWH·SWE, overskudd renner ut (HBV) | CWH = 0,10 |
 | Overlagring | (1/ρ)dρ/dt = c1·W·exp(0,08·Ts − c2·ρ) | c1 = 0,026 cm⁻¹h⁻¹, c2 = 21 cm³/g |
@@ -188,31 +188,69 @@ Temperaturen traff dårlig i Almåslia (Stordalen, Fjord). Til nå var all kalib
 
 **1. Referansen holder.** Historisk prognose fra Open-Meteo er i praksis MET Nordic (1 km, samme grunnlag som yr, etterbehandlet med målinger, også Netatmo). Mot Netatmo-serien i Almåslia: avvik +0,3 °C, gjennomsnittlig feil 0,6 °C. Mot de 12 Frost-stasjonene: avvik +0,4 °C, feil 1,2 °C (fra −1,2 °C på Korsmyra til +1,6 °C i Norddal). Analysen er altså litt for mild, men mye bedre enn alt annet, og beholdes som referanse for det lokale tillegget.
 
-**2. De globale modellene er 2 °C for kalde her, mer enn tabellen fra del 7 fanger.** Rå ECMWF 0,25° var 1,9 °C for kald i Almåslia og 2,4 °C for kald i snitt for alle punktene (GFS 2,5 og 2,3 °C, GEM 1,5 og 0,7 °C). Tabell + lokalt tillegg fjerner snittavviket, men feilen fra time til time er fortsatt 1,5–2 °C alt det første døgnet. Varianter av det lokale tillegget (30 og 45 døgn, lineær regresjon mot prognosetemperatur, vekting etter temperatur, egne tillegg per ledetid) ga ingen målbar gevinst og er ikke tatt i bruk.
+**2. De globale modellene er 2 °C for kalde her, mer enn tabellen fra del 7 fanger.** Rå ECMWF 0,25° var 1,9 °C for kald i Almåslia og 2,4 °C for kald i snitt for alle punktene (GFS 2,5 og 2,3 °C, GEM 1,5 og 0,7 °C). Tabell + lokalt tillegg fjerner snittavviket, men feilen fra time til time er fortsatt 1,5–2 °C alt det første døgnet. Varianter av det lokale tillegget ga ingen målbar gevinst (se «Forsøkt og forkastet» under).
 
 **3. Finmaskede prognoser treffer bedre.** ICON (DWD, 7 km over Europa til 5 døgn, deretter 13 km til 7,5 døgn) og MET Nordic (ca. 2,5 døgn) har mindre feil enn snittet av de tre korrigerte globale modellene, uten noen korreksjon. ECMWF 9 km var ikke bedre enn 0,25°-utgaven etter korreksjon og brukes ikke.
 
-**Anker** (`buildGuide` i `index.html`): ankeret er snittet av ICON og MET Nordic de første 36 timene. MET Nordics andel fases ut til 60 timer, og deretter er ankeret ICON alene. Hvert ensemble flyttes time for time med vekt × (anker − ensemblets korrigerte middel). Vekten er 0,75 til døgn 5 og avtar lineært til 0 ved døgn 7. Alle medlemmene flyttes like mye, så spredningen er uendret. Ankerprognosene hentes i samme kall som de tidligere kjøringene (Previous Runs API). Ankeret følger valget «Korriger temperatur».
+**Anker** (`buildGuide` i `index.html`): ankeret er snittet av ICON og MET Nordic de første 36 timene. MET Nordics andel fases ut til 60 timer, og deretter er ankeret ICON alene. Hvert ensemble flyttes time for time med vekt × (anker − ensemblets korrigerte middel). Vekten er 0,75 det første døgnet, 0,5 døgn 2–4, og avtar så til 0 ved døgn 7. Alle medlemmene flyttes like mye. Ankerprognosene hentes i samme kall som de tidligere kjøringene (Previous Runs API). Ankeret følger valget «Korriger temperatur». Ankermodellene brukes uten lokalt tillegg, for det ga ingen sikker gevinst.
 
-Test (`node anker.js`), avvik / gjennomsnittlig feil i °C mot målt temperatur, 15. oktober–27. desember 2026. «Globale» er snittet av deterministisk ECMWF, GFS og GEM:
+Vektene er valgt fra 13 måneder med data (15. november 2025–27. desember 2026, `DIR=frost_long`). En fast vekt på 0,75 til døgn 5, som først ble valgt fra 2,5 måneder, ga nesten ingen gevinst etter første døgn over et helt år. Det stemmer med litteraturen (`kalibrering/LITTERATUR.md`): ensemblemiddelet er like godt som en enkelt finmasket kjøring fra døgn 3–4.
 
-| Almåslia (Netatmo) | 1 døgn | 2 døgn | 3 døgn | 5 døgn |
+Test (`DIR=frost_long FROM=2025-11-15T00:00 node anker.js`), avvik / gjennomsnittlig feil i °C mot målt temperatur. «Globale» er snittet av deterministisk ECMWF, GFS og GEM:
+
+| Almåslia (Netatmo), 13 måneder | 1 døgn | 2 døgn | 3 døgn | 5 døgn |
 |---|---|---|---|---|
-| Globale, rå | −1,9 / 2,2 | −2,0 / 2,3 | −2,1 / 2,4 | −2,1 / 2,8 |
-| Globale, tabell + lokalt (som før) | 0,0 / 1,55 | 0,0 / 1,60 | −0,1 / 1,68 | −0,1 / 2,11 |
-| Med anker | +0,1 / 1,30 | 0,0 / 1,40 | 0,0 / 1,51 | −0,4 / 1,96 |
+| Globale, rå | −2,0 / 2,25 | −2,1 / 2,31 | −2,2 / 2,42 | −2,2 / 2,67 |
+| Globale, tabell + lokalt (som før) | −0,1 / 1,42 | −0,1 / 1,46 | −0,1 / 1,58 | −0,1 / 1,97 |
+| Med anker | −0,1 / 1,23 | −0,3 / 1,39 | −0,3 / 1,49 | −0,1 / 1,88 |
 
-| Alle 13 punkter | 1 døgn | 2 døgn | 3 døgn | 5 døgn |
+| Alle 13 punkter, 13 måneder | 1 døgn | 2 døgn | 3 døgn | 5 døgn |
 |---|---|---|---|---|
-| Globale, rå | −1,9 / 2,4 | −1,9 / 2,5 | −2,0 / 2,6 | −2,1 / 2,9 |
-| Globale, tabell + lokalt (som før) | 0,0 / 1,99 | −0,1 / 2,04 | −0,1 / 2,12 | −0,1 / 2,44 |
-| Med anker | +0,3 / 1,69 | +0,4 / 1,79 | +0,3 / 1,92 | +0,2 / 2,23 |
+| Globale, rå | −1,5 / 2,20 | −1,5 / 2,25 | −1,6 / 2,37 | −1,6 / 2,62 |
+| Globale, tabell + lokalt (som før) | +0,2 / 1,77 | +0,2 / 1,81 | +0,1 / 1,89 | +0,2 / 2,21 |
+| Med anker | +0,3 / 1,51 | +0,2 / 1,63 | +0,1 / 1,72 | +0,3 / 2,11 |
 
-Feilen går ned 7–16 % i Almåslia og 9–15 % for alle punktene. Sjekk mot yr 27. desember 2026: døgnmediane for Almåslia de neste ni døgnene lå 0,6–1,5 °C over yr med anker (0,6–0,9 °C de første fem døgnene med kulde), mot 0,7–1,9 °C over uten.
+Feilen går ned 13 % det første døgnet og 5–6 % døgn 2–5 i Almåslia, og 15 %, 10 %, 9 % og 5 % for alle punktene. Sjekk mot yr 27. desember 2026: døgnmedianene for Almåslia de neste ni døgnene lå 0,6–1,5 °C over yr med anker, mot 0,7–1,9 °C uten.
+
+**Spredning.** Ensemblene er for sikre på temperaturen i et punkt de første døgnene: 27. desember 2026 var standardavviket mellom medlemmene 0,3–0,8 °C det første døgnet (ECMWF 0,8, GEFS 0,5, GEM 0,3), mens feilen med anker har standardavvik 1,6 °C etter ett døgn, 1,8 etter to, 1,9 etter tre og 2,4 etter fem (Almåslia, 13 måneder). Hvert medlem får derfor et fast tillegg z × √(mål² − spredning²), der z er normalfordelingskvantilen for medlemmets rang (etter middeltemperatur de tre første døgnene) og målet er 1,4 °C ved start, 1,6 ved ett døgn, 1,75 ved to, 1,9 ved tre, 2,4 ved fem og 2,8 ved sju døgn. Tillegget fases ut fra døgn 7 til 10. Kalde medlemmer blir altså kaldere og milde mildere, og et medlem beholder fortegnet gjennom prognosen, slik feil i et punkt gjør i virkeligheten. Dette kan ikke etterprøves historisk, fordi Open-Meteo ikke har arkiv over ensemblene. Målet er målt feil, ikke en antakelse.
+
+**Forsøkt og forkastet** (alle testet mot målinger, ingen ga mer enn 1–2 % mindre feil): lokalt tillegg over 30 og 45 døgn, lineær regresjon mot prognosetemperatur, vekting etter temperatur, egne tillegg per ledetid, og egne tillegg for stabilt vær (lite skyer og vind) og natt/dag over et helt år.
 
 **Kjent svakhet: kulde.** Når det faktisk var under −3 °C i Almåslia (215 timer), var alle prognosene ca. 2 °C for milde, også ICON og MET Nordic ett døgn fram. De rå globale modellene var da uten avvik, så tabellen fra del 7 (som legger til mest i kulde på bar mark) gjør vondt verre i dalbunnen når kald luft samler seg. Noe av dette er et utvalgsfenomen (de kaldeste timene er per definisjon de prognosene bommer mest på), men ikke alt: sortert etter *varslet* temperatur under −3 °C var korrigert GEM og rå ICON fortsatt 1–2 °C for milde. Perioden har bare én kuldeperiode (12.–13. desember), så dette er ikke korrigert ennå. Det bør ses på igjen når vinteren har gitt flere kalde døgn.
 
 Litteraturgjennomgang av metoder for slik korreksjon: `kalibrering/LITTERATUR.md`.
+
+## 9. Snømodellen mot målt snødybde, og justering av ERA5 på klimasiden (desember 2026)
+
+Fire stasjoner nær Stordalen måler snødybde (Frost): FV650 Liabygda (318 moh), Grønning (312), E39 Ørskogfjell (305) og FV60 Strandafjellet (504). Det er første gang snømodellen er kontrollert mot målt snø og ikke mot seNorge, som selv er en modell. Vintrene 2022/23–2026/27, 1. oktober–31. mai, i alt ca. 1 900 døgn med målt snødybde. Snømodellen er kjørt med døgndata slik klimasiden gjør (`kalibrering/sno.py`, `sno.js`).
+
+**1. Med riktig temperatur ga modellen for lite snø.** Drevet med målt døgntemperatur og analysens nedbør ga de gamle verdiene 17 cm i snitt mot 27 cm målt, og 22 cm for lite i påsken. Rå ERA5 traff likevel godt (24 mot 23 cm), men bare fordi ERA5 er 1–2 °C for kald her: to feil som opphevet hverandre. Det forklarer også hvorfor temperaturkorreksjonen i del 7 ga for lite snø i prognosene.
+
+**2. Ny kalibrering.** Snøfallet ganges med 1,2 (`scf`, som SCF i SNOW-17: nedbørmålere fanger for lite snø i vind, og analysene bygger på dem), og smeltefaktoren er satt ned 20 %, til 2,0–3,6 mm/°C/døgn. Valgt fra et rutenett over snøfallsfaktor (1,0–1,5), smeltefaktor (× 0,6–1,0), smelteterskel (0–1 °C) og faseterskel:
+
+| Målt temperatur, analysens nedbør (fire stasjoner) | Snitt modell / målt | Feil | Snødøgn ≥ 5 cm modell / målt | Påske, avvik |
+|---|---|---|---|---|
+| Før (snøfall × 1,0, smelt 2,5–4,5) | 17 / 27 cm | 14,5 cm | 996 / 1242 | −22 cm |
+| Bare snøfall × 1,2 | 23 / 27 | 12,2 | 1100 / 1242 | −13 |
+| Bare smelt × 0,7 | 22 / 27 | 12,4 | 1231 / 1242 | −13 |
+| **Snøfall × 1,2 og smelt × 0,8 (valgt)** | 28 / 27 | 11,9 | 1281 / 1242 | −6 |
+| Snøfall × 1,3 og smelt × 0,7 | 35 / 27 | 13,8 | 1386 / 1242 | +6 |
+
+Med målt nedbør på Grønning (måleren fanger mindre enn analysen) gir de valgte verdiene fortsatt for lite (14 mot 19 cm), så 1,2 er et forsiktig valg. Smeltefaktoren er fortsatt innenfor det seNorge og HBV bruker (del 3).
+
+**3. ERA5 på klimasiden.** ERA5 er 2–3 °C kaldere enn analysen om vinteren (Almåslia: 4,6 °C i januar, 3,3 i desember), og 1,2–2,1 °C kaldere enn målt på de fire stasjonene. Men avviket er mye mindre på nedbørsdøgn (0,3–2,1 °C) enn på tørre døgn (2,1–4,0 °C), og analysen er selv 0,3–1,7 °C for mild på disse dalstasjonene. Å legge hele forskjellen til ERA5 gir derfor altfor lite snø:
+
+| ERA5 som pådriv, ny snømodell (fire stasjoner) | Snitt modell / målt | Feil |
+|---|---|---|
+| Rå ERA5 | 37 / 23 cm | 17 cm |
+| ERA5 + 30 % av (analyse − ERA5) per måned (valgt) | 24 / 23 | 10 |
+| ERA5 + 100 % | 7 / 23 | 17 |
+| Analysen selv | 16 / 23 | 13 |
+| Til sammenligning: gammel snømodell med rå ERA5 | 24 / 23 | 11 |
+
+Klimasiden henter derfor historisk prognose fra 2023 for stedet og legger 30 % av månedsforskjellen til ERA5 (middel, maks og min hver for seg). Klimamodellene korrigeres deretter mot justert ERA5 som før. Treffet mot målt snø er omtrent som før (feil 10 mot 11 cm), men nå uten at en for kald temperatur skjuler en snømodell som ga for lite snø. I Almåslia gir det 63 cm påskedag 2023, 53 cm i 2024, 0 cm i 2025 og 5 cm i 2026 (rå ERA5 med ny modell: 118, 104, 8 og 13 cm).
+
+**Svakheter.** Fire stasjoner i ett område og fire vintre er lite, og verdiene kan passe dårligere andre steder i landet. Analysen (MET Nordic via Open-Meteo) er for mild på dalstasjonene, trolig fordi høydejusteringen med fast temperaturfall ikke fanger kald luft i dalbunnen. Derfor gir innkjøringen av snødekket på prognosesiden fortsatt noe for lite snø på slike steder (16 mot 23 cm). Andelen 30 % er valgt etter treff mot snødybde, ikke utledet fysisk.
 
 ## Kjente begrensninger
 

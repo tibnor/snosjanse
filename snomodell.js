@@ -8,7 +8,8 @@ const SM = {
   // Nysnøtetthet (Crocus, Vionnet mfl. 2012 / Pahaut 1976): max(50, 109 + 6·T + 26·√U) kg/m³
   ra: 109, rb: 6, rc: 26, rmin: 50, uDef: 2,
   // Smelting: graddøgnsmodell, faktor (mm/°C/døgn) med sesongvariasjon
-  ddfMin: 2.5, ddfMax: 4.5, tMelt: 0,
+  ddfMin: 2.0, ddfMax: 3.6, tMelt: 0,
+  scf: 1.2,          // korreksjonsfaktor for snøfall (SCF i SNOW-17): fangstsvikt i målere og for lite snø i analysene
   cfr: 0.05,         // gjenfrysingskoeffisient (HBV)
   cwh: 0.10,         // vannholdekapasitet, andel av SWE (HBV)
   // Setning (Anderson 1976 / SNOW-17)
@@ -79,7 +80,7 @@ function packFromDepth(cm){
 function stepPack(p, time, T, RH, P, U, dt = 1){
   P = (P != null && P > 0) ? P : 0;
   const fs = snowFrac(T, RH);
-  const sn = P * fs, rain = P - sn;
+  const rain = P * (1 - fs), sn = P * fs * SM.scf;   // scf: korreksjon for snøfall (se SM)
   let newCm = 0;
   if (sn > 0){
     const rho = newSnowRho(T, U);
