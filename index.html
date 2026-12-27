@@ -173,7 +173,7 @@
             <li><i>Regn eller snø</i>: sannsynlighet for snø ut fra både temperatur og luftfuktighet (Jennings mfl. 2018). Tørr luft gir snø ved høyere temperatur enn fuktig luft; ved 90–100 % fuktighet er 50 %-grensen ca. +1 °C.</li>
             <li><i>Nysnø i cm</i>: nysnøens tetthet ut fra temperatur og vind (Crocus, Vionnet mfl. 2012). Kald snø i stille vær blir lett og høy (opptil ca. 2 cm per mm); mild eller vindpakket snø blir tettere (ca. 0,6–0,8 cm per mm).</li>
             <li><i>Snødybde</i>: snøen setter seg under egen vekt og omdannes over tid (Anderson 1976, som i SNOW-17), smelter med en graddøgnsmodell med sesongvariasjon (2,5–4,5 mm/°C/døgn), og regn og smeltevann holdes delvis igjen og fryser på nytt (som i HBV).</li>
-            <li><i>Temperaturkorreksjon</i> (kan slås av): de globale modellene er i snitt ca. 1 °C for kalde i Norge, og mest når det ligger snø og temperaturen er rundt null, fordi modellenes egen snø holder 2 m-temperaturen nede. Uten korreksjon smelter snøen for sakte i prognosen. Korreksjonen er målt mot seNorge (NVE) for 18 punkter over ett år, og avhenger av modell, ledetid, prognosetemperatur, snø på bakken og nedbør (typisk +0,5 til +1,5 °C nær null). I tillegg måles et lokalt avvik for hvert sted: modellenes prognoser for de siste døgnene sammenlignes med temperaturen fra Open-Meteos arkiv av værmodellkjøringer (samme kilde som snødekket ved start, nær yr de første døgnene). Statuslinjen viser det lokale tillegget. Temperaturen i tabellen er korrigert når valget er på.</li>
+            <li><i>Temperaturkorreksjon</i> (kan slås av): de globale modellene er i snitt ca. 1 °C for kalde i Norge, og mest når det ligger snø og temperaturen er rundt null, fordi modellenes egen snø holder 2 m-temperaturen nede. Uten korreksjon smelter snøen for sakte i prognosen. Korreksjonen er målt mot seNorge (NVE) for 18 punkter over ett år, og avhenger av modell, ledetid, prognosetemperatur, snø på bakken og nedbør (typisk +0,5 til +1,5 °C nær null). I tillegg måles et lokalt avvik for hvert sted: modellenes prognoser for de siste døgnene sammenlignes med temperaturen fra Open-Meteos arkiv av værmodellkjøringer (samme kilde som snødekket ved start, nær yr de første døgnene). Statuslinjen viser det lokale tillegget. Til slutt forankres temperaturen de første sju døgnene i finmaskede prognoser: MET Nordic (1 km, ca. 2,5 døgn, samme grunnlag som yr og etterbehandlet med målinger, blant annet fra Netatmo) og ICON fra den tyske værtjenesten (7,5 døgn). Hvert ensemble flyttes 75 % av veien mot ankeret, mens spredningen mellom medlemmene beholdes; vekten avtar til null fra døgn 5 til 7. Målt mot Netatmo-stasjoner i Almåslia (Stordalen) og 12 stasjoner fra MET (Frost) på Sunnmøre gir dette 10–15 % mindre temperaturfeil. Temperaturen i tabellen er korrigert når valget er på.</li>
             <li><i>Snødekket ved start</i>: simuleres fra 1. september med timesdata fra Open-Meteos arkiv av værmodellkjøringer for samme punkt og høyde. Hvis det feiler, startes det fra modellenes egen snødybde.</li>
           </ul>
           Detaljer og kilder står i <code>SNOMODELL.md</code>.</li>
@@ -312,6 +312,7 @@ async function loadLoc(loc, force){
     })(),
   ]);
   try { entry.local = localBias(entry); } catch(e){ entry.local = {}; }
+  try { entry.guide = buildGuide(entry); } catch(e){ entry.guide = new Map(); }
   const ifs = entry.models.ecmwf_ifs025 && entry.models.ecmwf_ifs025.data;
   for (const m of MODELS){
     const d = m.api === SEAS_API && entry.models[m.id] && entry.models[m.id].data;
@@ -355,15 +356,23 @@ async function fetchSpinup(loc){
 // ---------- lokal temperaturkorreksjon ----------
 // Tidligere kjøringer (1 døgns ledetid) av de deterministiske modellene, siste LOCAL_DAYS døgn.
 const LOCAL_DAYS = 21, LOCAL_SHRINK = 0.8, LOCAL_CAP = 3, LOCAL_PRIOR_DAYS = 4;
+// Ankermodeller: finmaskede prognoser som ensemblenes middeltemperatur trekkes mot (se buildGuide).
+// MET Nordic (1 km, ca. 2,5 døgn, etterbehandlet med målinger fra bl.a. Netatmo) og ICON (DWD, 7,5 døgn).
+const GUIDES = ['icon_seamless', 'metno_nordic'];
+const GUIDE_W = 0.75, GUIDE_FULL = 5, GUIDE_END = 7;      // vekt, og døgn der vekten begynner å avta / er null
+const GUIDE_MET_FADE = [36, 60];                          // timer: MET Nordics andel av ankeret fases ut her
 async function fetchPrevRuns(loc){
-  const dets = [...new Set(MODELS.map(m => m.det).filter(Boolean))];
+  const dets = [...new Set(MODELS.map(m => m.det).filter(Boolean)), ...GUIDES];
   let q = `?latitude=${loc.lat}&longitude=${loc.lon}`;
   if (loc.elev !== null && loc.elev !== undefined && loc.elev !== '') q += `&elevation=${loc.elev}`;
-  q += `&models=${dets.join(',')}&hourly=temperature_2m_previous_day1&past_days=${LOCAL_DAYS}&forecast_days=1&timezone=${encodeURIComponent(TZ)}`;
+  q += `&models=${dets.join(',')}&hourly=temperature_2m,temperature_2m_previous_day1&past_days=${LOCAL_DAYS}&forecast_days=8&timezone=${encodeURIComponent(TZ)}`;
   const r = await fetch(PREV_API + q); const j = await r.json();
   if (!r.ok || j.error) throw new Error(j.reason || ('HTTP ' + r.status));
-  const h = j.hourly || {}, out = { time: h.time || [] };
-  for (const d of dets) out[d] = h['temperature_2m_previous_day1_' + d] || (dets.length === 1 ? h.temperature_2m_previous_day1 : null);
+  const h = j.hourly || {}, out = { time: h.time || [], fc: {} };
+  for (const d of dets){
+    out[d] = h['temperature_2m_previous_day1_' + d] || (dets.length === 1 ? h.temperature_2m_previous_day1 : null);
+    out.fc[d] = h['temperature_2m_' + d] || null;   // siste kjøring
+  }
   return out;
 }
 // Snø på bakken (SWE > 5 mm) time for time i innkjøringen.
@@ -416,6 +425,28 @@ function localBias(entry){
   for (const m of MODELS) if (typeof m.local === 'string' && MODELS.some(x => x.id === m.local)) res[m.id] = res[m.local];
   return res;
 }
+// Anker: time -> temperatur fra de finmaskede prognosene (siste kjøring, uten korreksjon: et lokalt
+// tillegg ga ingen gevinst mot målinger og gjorde ICON for mild i kulde, se kalibrering/anker.js).
+// Snitt av ICON og MET Nordic de første 36 timene; MET Nordics andel fases ut til 60 timer, deretter bare ICON.
+// Mot målinger (Netatmo i Almåslia, 12 stasjoner fra Frost) er feilen 10–15 % mindre enn for de globale modellene.
+function buildGuide(entry){
+  const pv = entry.prev, g = new Map();
+  if (!pv || !pv.fc) return g;
+  const nk = nowKey(), t0 = msOf(nk);
+  const I = pv.fc.icon_seamless, M = pv.fc.metno_nordic;
+  for (let i = 0; i < pv.time.length; i++){
+    const t = pv.time[i]; if (t < nk) continue;
+    const a = I && I[i] != null ? I[i] : null, b = M && M[i] != null ? M[i] : null;
+    const h = (msOf(t) - t0) / 36e5;
+    let wm = b == null ? 0 : a == null ? 1 : 0.5 * Math.max(0, Math.min(1, (GUIDE_MET_FADE[1] - h) / (GUIDE_MET_FADE[1] - GUIDE_MET_FADE[0])));
+    // uten ICON: la MET Nordic alene fases ut mot slutten av sin rekkevidde
+    const w = a == null ? Math.max(0, Math.min(1, (GUIDE_MET_FADE[1] - h) / (GUIDE_MET_FADE[1] - GUIDE_MET_FADE[0]))) : 1;
+    if (a == null && b == null) continue;
+    g.set(t, { T: (b != null ? wm * b : 0) + (a != null ? (1 - wm) * a : 0), w });
+  }
+  return g;
+}
+function guideWeight(lead){ return GUIDE_W * Math.max(0, Math.min(1, (GUIDE_END - lead) / (GUIDE_END - GUIDE_FULL))); }
 
 // ---------- snømodell (snomodell.js) ----------
 const { SM, snowFrac, tempCorr, newSnowRho, ddf, newPack, clonePack, packSWE, packDepthCm, packFromDepth, stepPack } = window.SnowModel;
@@ -477,6 +508,24 @@ function summarizeModel(entry, data, method, modelId){
   if (method === 'adj'){
     const dts = stepHours(time);
     const lb = entry.local && entry.local[modelId], localOff = lb ? lb.off : 0;
+    // Anker: hele ensemblet flyttes mot den finmaskede prognosen (spredningen beholdes).
+    // Flyttingen er vekt × (anker − ensemblets korrigerte middel), der middelet bruker snødekket ved start.
+    const shift = new Array(time.length).fill(0);
+    if (st.tcorr && entry.guide && entry.guide.size){
+      const snow0 = packSWE(startPack(entry, data, start, null)) > 5;
+      for (let i = start; i <= last && i < time.length; i++){
+        const g = entry.guide.get(time[i]); if (!g) continue;
+        const lead = (msOf(time[i]) - msOf(time[start])) / 864e5 + RUN_AGE;
+        const w = guideWeight(lead) * g.w; if (w <= 0) continue;
+        let s = 0, n = 0;
+        for (const id of memIds){
+          const M = data.members[id], T = M.temperature_2m && M.temperature_2m[i];
+          if (T == null) continue;
+          s += T + tempCorr(modelId, lead, T, snow0, M.precipitation && M.precipitation[i] > 0.2) + localOff; n++;
+        }
+        if (n) shift[i] = w * (g.T - s / n);
+      }
+    }
     for (const id of memIds){
       const M = data.members[id];
       const P = M.precipitation, T = M.temperature_2m;
@@ -493,7 +542,7 @@ function summarizeModel(entry, data, method, modelId){
         let Ti = lastT;
         if (st.tcorr){
           const lead = (msOf(time[i]) - msOf(time[start])) / 864e5 + RUN_AGE;
-          Ti += tempCorr(modelId, lead, lastT, packSWE(pack) > 5, P[i] > 0.2) + localOff;
+          Ti += tempCorr(modelId, lead, lastT, packSWE(pack) > 5, P[i] > 0.2) + localOff + shift[i];
         }
         Tc[i] = Ti;
         nw[i] = stepPack(pack, time[i], Ti, RH ? RH[i] : null, P[i], U ? U[i] : null, dts[i]);
@@ -703,8 +752,14 @@ function render(){
       spinTxt = ` · <span class="err">innkjøring av snødekket feilet (${esc(sp.error)}), starter fra modellenes snødybde</span>`;
     }
   }
+  let guideTxt = '';
+  if (st.tcorr && st.method === 'adj' && entry.guide && entry.guide.size){
+    const nm = { icon_seamless: 'ICON', metno_nordic: 'MET Nordic' };
+    const used = GUIDES.filter(g => entry.prev.fc[g] && entry.prev.fc[g].some((v, i) => v != null && entry.prev.time[i] >= nowKey()));
+    if (used.length) guideTxt = ` · temperatur forankret i ${used.map(g => nm[g]).reverse().join(' og ')} de første ${GUIDE_END} døgnene`;
+  }
   $('status').innerHTML = `Hentet ${entry.fetchedAt.toLocaleTimeString('no-NO', {hour:'2-digit', minute:'2-digit'})} · ${parts.join(' · ')}` +
-    (gridElev != null ? ` · beregnet for ${Math.round(gridElev)} moh` : '') + spinTxt;
+    (gridElev != null ? ` · beregnet for ${Math.round(gridElev)} moh` : '') + spinTxt + guideTxt;
   $('depthNote').firstChild.textContent = st.method === 'adj'
     ? 'Snødybde kl. 12 fra snømodellen (startet fra simulert snødekke). Mørk linje = median. Mørkt bånd = 50 % av medlemmene, lyst bånd = 80 %. Stiplete linjer viser hvor en modell slutter.'
     : 'Modellenes egen snødybde kl. 12. Mørk linje = median. Mørkt bånd = 50 % av medlemmene, lyst bånd = 80 %. Stiplete linjer viser hvor en modell slutter.';

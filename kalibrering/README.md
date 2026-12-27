@@ -9,3 +9,7 @@ Skript brukt til del 7 i `SNOMODELL.md`. Kjøres fra denne mappen. Data lagres i
 5. `node ddf.js`: seNorges effektive smeltefaktor per måned og temperatur.
 6. `node e2e.js`: snømodellen drevet med prognoser (3 døgns ledetid), rå og korrigert. Leser `table_s.json` (glattet tabell).
 7. `python3 local.py`: stedsavhengig tillegg (siste 21 døgn mot historisk prognose), testet på de påfølgende døgnene.
+8. `FROST_ID=... python3 frost.py`: målt temperatur fra Frost (MET) for 12 stasjoner rundt Almåslia, og Open-Meteo-data for de samme punktene. Lagres i `frost/` (ikke i git). Klient-ID fås på frost.met.no.
+9. `NETATMO_TOKEN=... python3 netatmo.py`: timesmidler fra Netatmo-stasjoner innen 5 km fra Almåslia, og en felles serie (`frost/ALM.json`). Token med `read_station` fås på dev.netatmo.com.
+10. `node frost.js`: prognoser (rå, tabell, tabell + lokalt) mot målingene, per modell og ledetid.
+11. `node anker.js`: gevinsten av å forankre temperaturen i MET Nordic og ICON (del 8 i `SNOMODELL.md`). `ONLY=ALM` gir bare Almåslia.

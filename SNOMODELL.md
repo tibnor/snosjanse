@@ -178,6 +178,42 @@ Historisk prognose er i snitt ca. 0,5 °C varmere enn seNorge. Med tillegget bli
 
 Begrensninger: bare ett års prognoser. seNorge er selv en modell, med egne feil i fjorddaler og høyt til fjells. Tabellen er lik for alle steder, mens avviket varierer mye fra sted til sted (ECMWF på smeltedøgn: fra +0,9 °C på Voss til −4,7 °C i Tafjord). Det lokale tillegget tar bare snittet, ikke hvordan avviket avhenger av været.
 
+
+## 8. Kontroll mot målinger i Stordalen og anker i finmaskede prognoser (desember 2026)
+
+Temperaturen traff dårlig i Almåslia (Stordalen, Fjord). Til nå var all kalibrering gjort mot seNorge og mot Open-Meteos historiske prognose, ikke mot målinger. Her er prognosene kontrollert mot to uavhengige sett med målinger for 1. september–27. desember 2026 (skript: `kalibrering/frost.py`, `netatmo.py`, `frost.js`, `anker.js`):
+
+* **Frost (MET):** 12 stasjoner innen 30 km, 2–700 moh (MET, Statens vegvesen, NIBIO). Ingen av dem ligger i Stordalen; nærmeste er FV650 Liabygda (318 moh, 10 km).
+* **Netatmo:** 14 private stasjoner innen 4 km fra Almåslia. Én inne-/veggmåler er tatt ut. Medianen av de ni stasjonene innen 2 km (342–464 moh), høydejustert til 389 moh med 0,65 °C/100 m, er brukt som målt temperatur i Almåslia. Stasjonene avviker 0,5–1,9 °C (standardavvik) fra medianen.
+
+**1. Referansen holder.** Historisk prognose fra Open-Meteo er i praksis MET Nordic (1 km, samme grunnlag som yr, etterbehandlet med målinger, også Netatmo). Mot Netatmo-serien i Almåslia: avvik +0,3 °C, gjennomsnittlig feil 0,6 °C. Mot de 12 Frost-stasjonene: avvik +0,4 °C, feil 1,2 °C (fra −1,2 °C på Korsmyra til +1,6 °C i Norddal). Analysen er altså litt for mild, men mye bedre enn alt annet, og beholdes som referanse for det lokale tillegget.
+
+**2. De globale modellene er 2 °C for kalde her, mer enn tabellen fra del 7 fanger.** Rå ECMWF 0,25° var 1,9 °C for kald i Almåslia og 2,4 °C for kald i snitt for alle punktene (GFS 2,5 og 2,3 °C, GEM 1,5 og 0,7 °C). Tabell + lokalt tillegg fjerner snittavviket, men feilen fra time til time er fortsatt 1,5–2 °C alt det første døgnet. Varianter av det lokale tillegget (30 og 45 døgn, lineær regresjon mot prognosetemperatur, vekting etter temperatur, egne tillegg per ledetid) ga ingen målbar gevinst og er ikke tatt i bruk.
+
+**3. Finmaskede prognoser treffer bedre.** ICON (DWD, 7 km over Europa til 5 døgn, deretter 13 km til 7,5 døgn) og MET Nordic (ca. 2,5 døgn) har mindre feil enn snittet av de tre korrigerte globale modellene, uten noen korreksjon. ECMWF 9 km var ikke bedre enn 0,25°-utgaven etter korreksjon og brukes ikke.
+
+**Anker** (`buildGuide` i `index.html`): ankeret er snittet av ICON og MET Nordic de første 36 timene. MET Nordics andel fases ut til 60 timer, og deretter er ankeret ICON alene. Hvert ensemble flyttes time for time med vekt × (anker − ensemblets korrigerte middel). Vekten er 0,75 til døgn 5 og avtar lineært til 0 ved døgn 7. Alle medlemmene flyttes like mye, så spredningen er uendret. Ankerprognosene hentes i samme kall som de tidligere kjøringene (Previous Runs API). Ankeret følger valget «Korriger temperatur».
+
+Test (`node anker.js`), avvik / gjennomsnittlig feil i °C mot målt temperatur, 15. oktober–27. desember 2026. «Globale» er snittet av deterministisk ECMWF, GFS og GEM:
+
+| Almåslia (Netatmo) | 1 døgn | 2 døgn | 3 døgn | 5 døgn |
+|---|---|---|---|---|
+| Globale, rå | −1,9 / 2,2 | −2,0 / 2,3 | −2,1 / 2,4 | −2,1 / 2,8 |
+| Globale, tabell + lokalt (som før) | 0,0 / 1,55 | 0,0 / 1,60 | −0,1 / 1,68 | −0,1 / 2,11 |
+| Med anker | +0,1 / 1,30 | 0,0 / 1,40 | 0,0 / 1,51 | −0,4 / 1,96 |
+
+| Alle 13 punkter | 1 døgn | 2 døgn | 3 døgn | 5 døgn |
+|---|---|---|---|---|
+| Globale, rå | −1,9 / 2,4 | −1,9 / 2,5 | −2,0 / 2,6 | −2,1 / 2,9 |
+| Globale, tabell + lokalt (som før) | 0,0 / 1,99 | −0,1 / 2,04 | −0,1 / 2,12 | −0,1 / 2,44 |
+| Med anker | +0,3 / 1,69 | +0,4 / 1,79 | +0,3 / 1,92 | +0,2 / 2,23 |
+
+Feilen går ned 7–16 % i Almåslia og 9–15 % for alle punktene. Sjekk mot yr 27. desember 2026: døgnmediane for Almåslia de neste ni døgnene lå 0,6–1,5 °C over yr med anker (0,6–0,9 °C de første fem døgnene med kulde), mot 0,7–1,9 °C over uten.
+
+**Kjent svakhet: kulde.** Når det faktisk var under −3 °C i Almåslia (215 timer), var alle prognosene ca. 2 °C for milde, også ICON og MET Nordic ett døgn fram. De rå globale modellene var da uten avvik, så tabellen fra del 7 (som legger til mest i kulde på bar mark) gjør vondt verre i dalbunnen når kald luft samler seg. Noe av dette er et utvalgsfenomen (de kaldeste timene er per definisjon de prognosene bommer mest på), men ikke alt: sortert etter *varslet* temperatur under −3 °C var korrigert GEM og rå ICON fortsatt 1–2 °C for milde. Perioden har bare én kuldeperiode (12.–13. desember), så dette er ikke korrigert ennå. Det bør ses på igjen når vinteren har gitt flere kalde døgn.
+
+Litteraturgjennomgang av metoder for slik korreksjon: `kalibrering/LITTERATUR.md`.
+
 ## Kjente begrensninger
 
 * Nedbøren er ikke høydejustert: bare temperaturen nedskaleres. Orografisk forsterkning mangler, så nedbøren er trolig for lav høyt til fjells.
