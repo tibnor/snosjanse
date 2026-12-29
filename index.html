@@ -64,6 +64,29 @@
   table.lt th,table.lt td{padding:4px 8px;border-bottom:1px solid var(--line)}
   table.lt th.sub{font-size:11px;font-weight:500;color:var(--muted)}
   table.lt td.v{font-variant-numeric:tabular-nums;min-width:44px}
+  /* mobil: døgn nedover i stedet for bortover, så alt får plass i bredden */
+  #gridMore{display:none;width:100%;margin-top:8px;padding:10px}
+  @media (max-width:640px){
+    main{padding:0 10px 32px}
+    .card{padding:12px 10px}
+    .scroll{overflow:visible}
+    table.mob{width:100%;table-layout:fixed;font-size:13px}
+    table.mob thead th{min-width:0;padding:6px 0;font-size:11px;line-height:1.2;white-space:normal;letter-spacing:-.02em;vertical-align:bottom;z-index:3}
+    table.mob thead th:first-child{border-top-left-radius:10px}
+    table.mob thead th:last-child{border-top-right-radius:10px}
+    table.mob th.lab{position:static;min-width:0;padding:4px 2px 4px 6px}
+    table.mob thead th.lab{position:sticky;width:82px}
+    table.mob th.lab .dow{display:inline-block;width:27px;color:var(--muted);font-size:12px}
+    table.mob td.c{min-width:0;height:32px}
+    table.mob tr.grp th{white-space:normal}
+    table.mob tr.wkr>*{border-top:2px solid var(--line)}
+    #gridMore.on{display:block}
+    table.lt{width:100%;table-layout:fixed;font-size:12px}
+    table.lt thead th{min-width:0;position:static;white-space:normal;line-height:1.2}
+    table.lt th,table.lt td{padding:5px 0}
+    table.lt th.lab{position:static;min-width:0;width:50px;padding:5px 2px 5px 5px}
+    table.lt td.v{min-width:0}
+  }
   details summary{cursor:pointer;font-weight:600}
   details p,details li{font-size:13.5px;color:var(--ink)}
   .muted{color:var(--muted)}
@@ -126,6 +149,7 @@
   <section class="card">
     <h2 id="gridTitle">Sannsynlighet</h2>
     <div class="scroll"><table id="grid"></table></div>
+    <button class="btn" id="gridMore" type="button"></button>
     <div class="legend">
       <span>0 %</span><span class="ramp" id="ramp"></span><span>100 %</span>
       <span style="margin-left:8px">Tallene i rutene er andelen ensemblemedlemmer som gir minst så mye.</span>
@@ -153,6 +177,7 @@
       <div class="muted" style="font-size:12px" id="longCorr"></div>
       <svg id="chartLong" width="100%"></svg>
       <div class="scroll"><table id="longTable" class="lt"></table></div>
+      <div class="muted" id="longKey" style="font-size:12px;margin-top:6px"></div>
     </div>
   </section>
 
@@ -884,8 +909,42 @@ function renderKpis(per, ids, dates){
   }).join('');
 }
 
+const mobileQ = window.matchMedia('(max-width:640px)');
+const MOB_DAYS = 14;
+let gridAll = false;
+
+// Mobil: én rad per døgn, terskler som kolonner. De første 14 døgnene vises til man ber om resten.
+function gridMobile(blocks, dates, info, key){
+  const n = gridAll ? dates.length : Math.min(MOB_DAYS, dates.length);
+  const num = m => Number.isNaN(m) ? '' : m < 10 ? m.toFixed(1) : Math.round(m);
+  let h = '<thead><tr><th class="lab">Dato</th>' + THRESH.map(t => `<th>≥ ${t.v}<br>cm</th>`).join('') +
+    `<th class="muted">Median<br>cm</th><th class="muted">Temp.<br>°C</th><th class="muted">Med&shy;lem.</th></tr></thead><tbody>`;
+  for (const { title, src } of blocks){
+    h += `<tr class="grp"><th colspan="${THRESH.length + 4}">${esc(title)}</th></tr>`;
+    for (let i = 0; i < n; i++){
+      const a = src(key, dates[i]), tm = pct(src('temp', dates[i]), .5);
+      if (!a.length && Number.isNaN(tm)) continue;
+      h += `<tr class="${info[i].monday && i ? 'wkr' : ''}"><th class="lab">${i === 0 ? 'i dag' : `<span class="dow">${info[i].dow}</span> ${info[i].dm}`}</th>`;
+      for (const t of THRESH){
+        const p = a.length ? prob(a, t.v) : null, c = cellColor(p);
+        h += `<td class="c" style="background:${c.bg};color:${c.fg}">${fmtP(p)}</td>`;
+      }
+      h += `<td class="val">${num(pct(a, .5))}</td><td class="val">${Number.isNaN(tm) ? '' : tm.toFixed(0)}</td><td class="val" style="font-size:11px">${a.length || ''}</td></tr>`;
+    }
+  }
+  return h + '</tbody>';
+}
+
 function renderGrid(per, ids, dates, key){
-  const g = $('grid');
+  const g = $('grid'), more = $('gridMore');
+  const mob = mobileQ.matches;
+  g.className = mob ? 'mob' : '';
+  more.classList.toggle('on', dates.length > MOB_DAYS);
+  more.textContent = gridAll ? `Vis bare ${MOB_DAYS} døgn` : `Vis alle ${dates.length} døgn`;
+  more.onclick = () => {
+    gridAll = !gridAll; renderGrid(per, ids, dates, key);
+    if (!gridAll) $('gridTitle').scrollIntoView();
+  };
   if (!dates.length){ g.innerHTML = '<tr><td style="padding:12px">Ingen data for valgte modeller.</td></tr>'; return; }
   const info = dates.map(dayInfo);
   let h = '<thead><tr><th class="lab">Dato</th>';
@@ -918,15 +977,14 @@ function renderGrid(per, ids, dates, key){
   };
 
   const names = ids.map(id => MODELS.find(m => m.id === id).name).join(' + ');
-  h += block('Alle valgte modeller (' + names + ')', (k, d) => pooled(per, ids, k, d));
+  const blocks = [{ title: 'Alle valgte modeller (' + names + ')', src: (k, d) => pooled(per, ids, k, d) }];
   if (st.perModel){
     for (const id of ids){
       const m = MODELS.find(x => x.id === id);
-      h += block(m.full, (k, d) => (per[id][k][d] || []));
+      blocks.push({ title: m.full, src: (k, d) => (per[id][k][d] || []) });
     }
   }
-  h += '</tbody>';
-  g.innerHTML = h;
+  g.innerHTML = mob ? gridMobile(blocks, dates, info, key) : h + blocks.map(b => block(b.title, b.src)).join('') + '</tbody>';
 
   const ramp = $('ramp');
   if (!ramp.childElementCount) ramp.innerHTML = [0,.2,.4,.6,.8,1].map(p => `<span style="background:${cellColor(p).bg}"></span>`).join('');
@@ -1253,13 +1311,14 @@ function renderLong(){
   const lab = d => `${+d.slice(8)}. ${MON[+d.slice(5, 7) - 1]}`;
   const cell = (a, v) => { const p = prob(a, v); const c = cellColor(p); return p === null ? "<td class=\"v\">–</td>" : `<td class="v" style="background:${c.bg};color:${c.fg}">${fmtP(p)}</td>`; };
   let h = '<thead><tr><th rowspan="2" class="lab">Dato</th><th colspan="2">Median (cm)</th>' + LONG_THR.map(v => `<th colspan="2">≥ ${v} cm (%)</th>`).join('') + '</tr><tr>' +
-    ['', ...LONG_THR].map(() => '<th class="sub">SEAS5</th><th class="sub">Vanlig</th>').join('') + '</tr></thead><tbody>';
+    ['', ...LONG_THR].map(() => mobileQ.matches ? '<th class="sub">S</th><th class="sub">V</th>' : '<th class="sub">SEAS5</th><th class="sub">Vanlig</th>').join('') + '</tr></thead><tbody>';
   for (const d of pick){
     const a = res.seas[d] || [], c = res.clim[d] || [];
     const md = x => x.length ? Math.round(pct(x, .5)) : '–';
     h += `<tr><th class="lab">${lab(d)}</th><td class="v">${md(a)}</td><td class="v">${md(c)}</td>` + LONG_THR.map(v => cell(a, v) + cell(c, v)).join('') + '</tr>';
   }
   $('longTable').innerHTML = h + '</tbody>';
+  $('longKey').textContent = mobileQ.matches ? 'S = SEAS5, V = vanlig år (tidligere vintre)' : '';
 }
 
 // ---------- legg til sted ----------
@@ -1338,6 +1397,7 @@ window.addEventListener('hashchange', () => {
   const id = location.hash.slice(1);
   if (locs.find(l => l.id === id) && id !== st.locId){ st.locId = id; renderTabs(); refresh(); }
 });
+mobileQ.addEventListener('change', renderLong);
 let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 200); });
 
 renderTabs();
