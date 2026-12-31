@@ -120,12 +120,12 @@
       <summary>Slik er det regnet ut</summary>
       <ul>
         <li><b>Steder:</b> Bjorli hyttefelt er satt til 62,268° N, 8,190° Ø, 625 moh (midt i hyttebeltet). Almåslia er 62,396° N, 7,197° Ø, 389 moh.</li>
-        <li><b>Historisk vær:</b> ERA5 (ECMWF-reanalyse) fra 1980. ERA5 er for kald i Almåslia om vinteren (2,5 °C i snitt, 3,5 °C på tørre døgn), og 1–3 °C for kald i hyttefeltet på Bjorli fra februar til april. Temperaturen er derfor flyttet til målt temperatur: medianen av ti Netatmo-stasjoner hvert sted. Tillegget avhenger av måned, av om det er nedbør, og av hvor kaldt det er.</li>
+        <li><b>Historisk vær:</b> ERA5 (ECMWF-reanalyse) fra 1980. ERA5 er for kald i Almåslia om vinteren (2,5 °C i snitt, 3,5 °C på tørre døgn), og 1–3 °C for kald i hyttefeltet på Bjorli fra februar til april. Temperaturen er derfor flyttet til målt temperatur: medianen av ti Netatmo-stasjoner hvert sted. Tillegget avhenger av måned, av om det er nedbør, og av hvor kaldt det er. I Almåslia er ERA5-nedbøren ganget med 1,2, som traff best mot målt snødybde på tre stasjoner på Sunnmøre.</li>
         <li><b>Klimamodeller:</b> sju CMIP6 HighResMIP-modeller (1990–2050, utslippsbanen SSP5-8.5 etter 2015), korrigert mot den justerte ERA5-serien for 1991–2020 slik at hver modell beholder sin egen oppvarming.</li>
-        <li><b>Snø:</b> den samme snømodellen som resten av Snøsjanse, kjørt vinter for vinter fra bar mark 1. september. Kontrollert mot målt snødybde på Bjorli målestasjon (16 vintre: 50 cm i snitt mot 54 cm målt) og tre stasjoner på Sunnmøre (28 mot 39 cm).</li>
+        <li><b>Snø:</b> den samme snømodellen som resten av Snøsjanse, kjørt vinter for vinter fra bar mark 1. september. Kontrollert mot målt snødybde på Bjorli målestasjon (16 vintre: 50 cm i snitt mot 54 cm målt) og tre stasjoner på Sunnmøre (39 mot 39 cm med nedbørfaktoren).</li>
         <li><b>Spennet mellom modellene</b> er laveste og høyeste verdi blant de sju modellene. Hver modell har bare 30 vintre, så noe av spennet er tilfeldig variasjon og ikke uenighet om klimaet.</li>
-        <li><b>Svakheter:</b> Netatmo-stasjoner kan vise litt for høy temperatur (husvegg, sol). Snøen i Almåslia er trolig noe undervurdert, fordi modellen ga for lite snø på stasjonene på Sunnmøre når temperaturen var riktig. Nedbøren er fra ERA5 (ca. 30 km) og er ikke justert lokalt. Tallene gjelder åpent terreng uten snøfokk og brøyting.</li>
-        <li>Mer om metoden: <a href="https://github.com/tibnor/snosjanse/blob/main/SNOMODELL.md">SNOMODELL.md</a>, del 10. Data: ECMWF ERA5 og CMIP6 via <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), Netatmo, MET (Frost).</li>
+        <li><b>Svakheter:</b> Netatmo-stasjoner kan vise litt for høy temperatur (husvegg, sol). Det finnes ingen nedbørmåler i Stordalen, så nedbørfaktoren for Almåslia er usikker. På Bjorli smelter modellen bort snøen litt for tidlig i snøfattige år. Tallene gjelder åpent terreng uten snøfokk og brøyting.</li>
+        <li>Mer om metoden: <a href="https://github.com/tibnor/snosjanse/blob/main/SNOMODELL.md">SNOMODELL.md</a>, del 10 og 11. Data: ECMWF ERA5 og CMIP6 via <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), Netatmo, MET (Frost).</li>
       </ul>
     </details>
   </div>

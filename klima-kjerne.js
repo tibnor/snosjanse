@@ -278,5 +278,47 @@ function applyQM(era, off){
   return o;
 }
 
-G.Klima = { wetDryOffsets, applyWetDry, qmOffsets, applyQM, easter, seasonIdx, idxDate, SEASON_DAYS, parseDaily, biasCorrection, applyCorrection, simulateSeasons, easterDepth, localOffsets, applyOffsets };
+// Lokal kalibrering mot målinger (klima-lokal.js): gjelder innen 500 m og 60 høydemeter fra stedet den er laget for.
+function findLocal(loc, list){
+  for (const c of list || []){
+    const km = Math.hypot((loc.lat - c.lat) * 111.2, (loc.lon - c.lon) * 111.2 * Math.cos(c.lat * Math.PI / 180));
+    if (km <= 0.5 && loc.elev !== null && loc.elev !== undefined && loc.elev !== '' && Math.abs(loc.elev - c.elev) <= 60) return c;
+  }
+  return null;
+}
+// Døgnserie: temperaturen flyttes til målt (kvantiltabellen), nedbøren ganges med stedets faktor (pf).
+function applyLocal(era, cal){
+  const o = applyQM(era, cal.qm), f = cal.pf || 1;
+  if (f !== 1) o.P = era.P.map(v => v == null ? v : v * f);
+  return o;
+}
+// Timesserie fra ERA5 ({time, T, P, …} per time): samme justering, med døgnets middeltemperatur og nedbørsum
+// som inngang og samme tillegg for alle timene i døgnet. `monthly` (12 tillegg) brukes når stedet ikke har
+// lokal kalibrering. Endrer T og P i serien.
+function adjustHourly(h, cal, monthly){
+  const n = h.time.length; let i = 0;
+  while (i < n){
+    const day = h.time[i].slice(0, 10); let j = i, s = 0, c = 0, p = 0;
+    for (; j < n && h.time[j].slice(0, 10) === day; j++){ if (h.T[j] != null){ s += h.T[j]; c++; } p += h.P[j] ?? 0; }
+    const m = monthOf(day);
+    const d = !c ? 0 : cal ? qmDelta(cal.qm.tab[p >= cal.qm.wetMm ? 0 : 1][m], s / c) : (monthly ? monthly[m] : 0);
+    const f = cal ? (cal.pf || 1) : 1;
+    for (let k = i; k < j; k++){ if (h.T[k] != null) h.T[k] += d; if (f !== 1 && h.P[k] != null) h.P[k] *= f; }
+    i = j;
+  }
+  return h;
+}
+// Døgnmiddel og døgnsum fra en timesserie, i samme form som parseDaily gir.
+function dailyFromHourly(h){
+  const o = { time: [], T: [], Tx: [], Tn: [], P: [] }, n = h.time.length; let i = 0;
+  while (i < n){
+    const day = h.time[i].slice(0, 10); let j = i, s = 0, c = 0, p = 0;
+    for (; j < n && h.time[j].slice(0, 10) === day; j++){ if (h.T[j] != null){ s += h.T[j]; c++; } p += h.P[j] ?? 0; }
+    o.time.push(day); o.T.push(c ? s / c : null); o.Tx.push(c ? s / c : null); o.Tn.push(c ? s / c : null); o.P.push(p);
+    i = j;
+  }
+  return o;
+}
+
+G.Klima = { wetDryOffsets, applyWetDry, qmOffsets, applyQM, findLocal, applyLocal, adjustHourly, dailyFromHourly, easter, seasonIdx, idxDate, SEASON_DAYS, parseDaily, biasCorrection, applyCorrection, simulateSeasons, easterDepth, localOffsets, applyOffsets };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -164,7 +164,7 @@
     <details>
       <summary>Om dataene og utregningen</summary>
       <ul>
-        <li><b>Historisk vær:</b> ERA5 og ERA5-Land (ECMWF-reanalyse, ca. 9–25 km) fra 1980, døgnverdier via Open-Meteos arkiv-API, med temperaturen nedskalert til høyden du har valgt. Dette er det beste anslaget på faktisk vær, men det er ikke målinger fra stedet. ERA5 er for grov for norske daler og for kald om vinteren (2–3 °C på Sunnmøre). Temperaturen justeres derfor måned for måned mot en finmasket analyse for samme punkt fra 2023 og fram til i dag (Open-Meteos historiske prognose, i Norden MET Nordic på 1 km). Bare 30 % av forskjellen legges til: avviket er mye mindre på nedbørsdøgn enn på klare, kalde døgn, og 30 % traff best mot målt snødybde på fire stasjoner nær Stordalen. Temperaturen blir da fortsatt ca. 1 °C for kald om vinteren. For <b>Almåslia og Bjorli hyttefelt</b> er ERA5 i stedet flyttet til målt temperatur (medianen av ti Netatmo-stasjoner hvert sted), med egne tillegg for nedbørsdøgn og tørre døgn og for kalde og milde døgn. Da stemmer både temperaturen og snøen: kontrollert mot målt snødybde på Bjorli målestasjon (16 vintre) og tre stasjoner på Sunnmøre. Statuslinjen viser hvilken justering som er brukt. Se også <a href="sammenlign.html">Bjorli mot Almåslia</a>.</li>
+        <li><b>Historisk vær:</b> ERA5 og ERA5-Land (ECMWF-reanalyse, ca. 9–25 km) fra 1980, døgnverdier via Open-Meteos arkiv-API, med temperaturen nedskalert til høyden du har valgt. Dette er det beste anslaget på faktisk vær, men det er ikke målinger fra stedet. ERA5 er for grov for norske daler og for kald om vinteren (2–3 °C på Sunnmøre). Temperaturen justeres derfor måned for måned mot en finmasket analyse for samme punkt fra 2023 og fram til i dag (Open-Meteos historiske prognose, i Norden MET Nordic på 1 km). Bare 30 % av forskjellen legges til: avviket er mye mindre på nedbørsdøgn enn på klare, kalde døgn, og 30 % traff best mot målt snødybde på fire stasjoner nær Stordalen. Temperaturen blir da fortsatt ca. 1 °C for kald om vinteren. For <b>Almåslia og Bjorli hyttefelt</b> er ERA5 i stedet flyttet til målt temperatur (medianen av ti Netatmo-stasjoner hvert sted), med egne tillegg for nedbørsdøgn og tørre døgn og for kalde og milde døgn. I Almåslia ganges ERA5-nedbøren i tillegg med 1,2. Da stemmer både temperaturen og snøen: kontrollert mot målt snødybde på Bjorli målestasjon (16 vintre) og tre stasjoner på Sunnmøre. Statuslinjen viser hvilken justering som er brukt. Se også <a href="sammenlign.html">Bjorli mot Almåslia</a>.</li>
         <li><b>Klimamodeller:</b> sju globale høyoppløste modeller fra CMIP6 HighResMIP (CMCC-CM2-VHR4, EC-Earth3P-HR, FGOALS-f3-H, HiRAM-SIT-HR, MPI-ESM1-2-XR, MRI-AGCM3-2-S, NICAM16-8S) via Open-Meteos klima-API, med høyutslippsscenarioet SSP5-8.5 etter 2015. Fram mot 2050 er forskjellen mellom scenarioene liten.</li>
         <li><b>Biaskorreksjon:</b> Open-Meteo har allerede korrigert dataene. I tillegg korrigeres hver modell her mot (lokalt justert) ERA5 for samme punkt i 1991–2020, måned for måned: temperaturen med trendbevarende kvantilkorreksjon (slik at fordelingen, og dermed antall mildværsdøgn, blir som i ERA5, mens modellens egen oppvarming beholdes), og nedbøren med et fast forhold per måned.</li>
         <li><b>Snømodellen</b> er den samme som på prognosesiden (fase etter Jennings mfl. 2018, nysnøtetthet fra Crocus, setning fra SNOW-17, graddøgnsmelting). Den kjøres time for time fra 1. september med bart underlag. Døgnverdiene gjøres om til timer: temperaturen følger en døgnkurve mellom min og maks, mens nedbør, fuktighet og vind fordeles jevnt.</li>
@@ -269,7 +269,7 @@ async function getJSON(u, onWait){
 }
 // Simulerte vintre fra klimamodellene lagres i nettleseren (endrer seg ikke).
 // Snødybden lagres som hele cm i Int16 (−1 = mangler), base64-kodet.
-const CACHE_V = 'snosjanse.k.v3|';   // v3: ERA5 flyttet til målt temperatur der det finnes lokal kalibrering
+const CACHE_V = 'snosjanse.k.v4|';   // v4: ERA5 flyttet til målt temperatur der det finnes lokal kalibrering, nedbørfaktor
 function encSeasons(ss){
   const a = new Int16Array(ss.length * K.SEASON_DAYS);
   ss.forEach((s, k) => s.depth.forEach((v, i) => { a[k * K.SEASON_DAYS + i] = Number.isFinite(v) ? Math.round(v) : -1; }));
@@ -297,14 +297,7 @@ function saveStored(key, models){
     } catch(e2){}
   }
 }
-// Lokal kalibrering mot målt temperatur (klima-lokal.js): gjelder innen 500 m og 60 høydemeter fra stedet den er laget for.
-function localCal(loc){
-  for (const c of window.KlimaLokal || []){
-    const km = Math.hypot((loc.lat - c.lat) * 111.2, (loc.lon - c.lon) * 111.2 * Math.cos(c.lat * Math.PI / 180));
-    if (km <= 0.5 && loc.elev !== null && loc.elev !== undefined && loc.elev !== '' && Math.abs(loc.elev - c.elev) <= 60) return c;
-  }
-  return null;
-}
+const localCal = loc => K.findLocal(loc, window.KlimaLokal);
 const cache = {};
 async function loadLoc(loc, force, onProgress){
   const key = locKey(loc);
@@ -336,7 +329,7 @@ async function loadLoc(loc, force, onProgress){
   const pause = () => new Promise(r => setTimeout(r, 0));
   // ERA5 justeres først: mot målt temperatur der stedet har lokal kalibrering, ellers mot den finmaskede analysen.
   // Klimamodellene korrigeres så mot justert ERA5.
-  if (entry.era && entry.cal) entry.era = K.applyQM(entry.era, entry.cal.qm);
+  if (entry.era && entry.cal) entry.era = K.applyLocal(entry.era, entry.cal);
   else if (entry.era && hist){
     const off = K.localOffsets(entry.era, hist, HIST_FROM, ERA_ADJ);
     if (off.n.some(n => n >= 45)){ entry.off = off; entry.era = K.applyOffsets(entry.era, off); }
@@ -466,7 +459,7 @@ function render(){
   const parts = [];
   const f1 = x => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1).replace('.', ',');
   if (entry.eraSeasons) parts.push(`ERA5: ${entry.eraSeasons.length} vintre` + (entry.cal
-    ? ` (temperatur flyttet til målt temperatur: ${esc(entry.cal.kilde)}, ${entry.cal.dogn} døgn ${entry.cal.fra.slice(0, 4)}–${entry.cal.til.slice(0, 4)})`
+    ? ` (temperatur flyttet til målt temperatur: ${esc(entry.cal.kilde)}, ${entry.cal.dogn} døgn ${entry.cal.fra.slice(0, 4)}–${entry.cal.til.slice(0, 4)}${entry.cal.pf && entry.cal.pf !== 1 ? ', nedbør × ' + String(entry.cal.pf).replace('.', ',') : ''})`
     : entry.off
     ? ` (temperatur justert ${f1((entry.off.T[11] + entry.off.T[0] + entry.off.T[1]) / 3)} °C desember–februar, ${f1((entry.off.T[2] + entry.off.T[3]) / 2)} °C mars–april)`
     : ' <span class="err">(ikke justert mot finmasket analyse, den lot seg ikke hente)</span>'));

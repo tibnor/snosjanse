@@ -302,37 +302,66 @@ For steder uten lokal kalibrering brukes fortsatt 30 % av analysen (del 9).
 
 **3. Snømodellen på Bjorli.** Med målt temperatur, fuktighet og vind på målestasjonen og seNorges nedbør gir snømodellen 54 cm i snitt mot 54 cm målt (feil 12,5 cm), 99 mot 93 cm i vinterferien og 70 mot 83 cm i april. Med nedbørmålerens egne tall blir det 36 cm: måleren fanger en tredel mindre vinternedbør enn seNorge regner med (2,3 mot 3,1 mm per døgn). Uten døgnsvingning i temperaturen blir det for mye snø (68 cm). Snømodellen fra del 9 er derfor beholdt uendret.
 
-**4. Nedbøren.** ERA5 har 3,7 mm per døgn på Bjorli om vinteren (seNorge 3,1, analysen 2,3) og 5,4 mm i Almåslia (seNorge 6,9, analysen 5,7). Å skalere ERA5-nedbøren til seNorge ga dårligere treff mot målt snø (Bjorli 39 mot 54 cm) og er ikke tatt i bruk.
+**4. Nedbøren.** ERA5 har 3,7 mm per døgn på Bjorli om vinteren (seNorge 3,1, analysen 2,3) og 5,4 mm i Almåslia (seNorge 6,9, analysen 5,7). Å skalere ERA5-nedbøren til seNorge stasjon for stasjon ga dårligere treff mot målt snø (Bjorli 39 mot 54 cm) og er ikke tatt i bruk. På Bjorli brukes ERA5-nedbøren uendret. For Almåslia, se del 11.
 
 **5. Bjorli mot Almåslia (`sammenlign.html`).** `sammenlign.js` kjører hele kjeden for de to stedene og lagrer resultatet i `sammenlign-data.js`: justert ERA5 for 1991–2020 og de siste ti vintrene, og de sju klimamodellene for vintrene 2021–2050. Julaften er 24. desember, vinterferien 18.–24. februar (uke 8), og påsken palmesøndag–2. påskedag for de ti påskene 2027–2036. Spennet er laveste og høyeste verdi blant de sju modellene.
 
-Sjanse for minst 10 cm snø, og døgnmiddeltemperatur. I parentes spennet mellom de sju modellene:
+Sjanse for minst 10 cm snø, og døgnmiddeltemperatur. I parentes spennet mellom de sju modellene. Almåslia med nedbørfaktoren 1,2 fra del 11:
 
 | | Modeller 2021–2050 | Historisk vær 1991–2020 | Siste ti vintre (2017–2026) | Temperatur 2021–2050 |
 |---|---|---|---|---|
 | Julaften, Bjorli hyttefelt | 98 % (90–100) | 100 % | 100 % | −5,4 °C (−7,4 til −3,9) |
-| Julaften, Almåslia | 68 % (47–90) | 83 % | 90 % | −1,3 °C (−2,8 til −0,2) |
+| Julaften, Almåslia | 75 % (53–93) | 93 % | 90 % | −1,3 °C (−2,8 til −0,2) |
 | Vinterferien, Bjorli hyttefelt | 100 % (100–100) | 100 % | 100 % | −4,4 °C (−5,2 til −3,3) |
-| Vinterferien, Almåslia | 86 % (59–95) | 97 % | 87 % | −0,7 °C (−1,3 til +0,2) |
+| Vinterferien, Almåslia | 91 % (67–100) | 97 % | 90 % | −0,7 °C (−1,3 til +0,2) |
 | Påsken, Bjorli hyttefelt | 95 % (87–99) | 99 % | 84 % | +1,8 °C (+1,3 til +2,1) |
-| Påsken, Almåslia | 46 % (19–71) | 74 % | 44 % | +3,5 °C (+2,9 til +3,8) |
+| Påsken, Almåslia | 58 % (29–84) | 85 % | 60 % | +3,5 °C (+2,9 til +3,8) |
 
-For påsken 2027 (28. mars) er sjansen 100 % på Bjorli og 66 % i Almåslia (36–87 %). Rå ERA5 ga 100 % for alle høytidene begge steder, og 128 cm som vanlig snødybde i Almåslia i påsken mot 36 cm med riktig temperatur.
+For påsken 2027 (28. mars) er sjansen 100 % på Bjorli og 76 % i Almåslia (53–92 %). Rå ERA5 ga 100 % for alle høytidene begge steder, og 128 cm som vanlig snødybde i Almåslia i påsken mot 59 cm med riktig temperatur og nedbør.
 
 Kontroll mot målt snø på Bjorli målestasjon: alle de 16 påskene 2011–2026 hadde minst 22 cm på påskedag, og alle julaftener minst 16 cm. Modellen gir 84 % for hyttefeltet de siste ti vintrene, altså noe lavt. Den smelter bort snøen for tidlig i snøfattige år (2025 og 2026).
 
 **Svakheter.**
 
 * Netatmo-stasjoner står ofte ved hus og kan vise 0,5–1 °C for mye, særlig på solrike døgn i april (døgnets høyeste er 2 °C over målestasjonen på tørre døgn i april, mot 0,7 °C ellers). Det gjør i så fall vårtemperaturen litt for høy og påskesnøen litt for liten.
-* Snøen på Sunnmøre blir fortsatt noe for liten med riktig temperatur (28 mot 39 cm, mest på Strandafjellet). Nedbøren i ERA5 er trolig for lav i kalde byger fra nordvest. Tallene for Almåslia er derfor heller for lave enn for høye.
+* Med riktig temperatur og uendret ERA5-nedbør blir snøen på Sunnmøre for liten (28 mot 39 cm). Det er rettet med en nedbørfaktor for Almåslia (del 11).
 * Kalibreringen bygger på 5–8 år med Netatmo-målinger og brukes på ERA5 tilbake til 1980. Den forutsetter at ERA5s feil har vært den samme hele tiden.
 * Klimamodellene følger utslippsbanen SSP5-8.5, men varmer mindre enn det som er målt det siste tiåret (se tallene over for «siste ti vintre»).
+
+## 11. Nedbørfaktor for Almåslia, og sesongvarselet med justert ERA5 (desember 2026)
+
+**1. ERA5-nedbøren i Almåslia ganges med 1,2.** Det finnes ingen nedbørmåler i Stordalen, og seNorge og analysen spriker (ERA5 5,4 mm per døgn om vinteren, analysen 5,7, seNorge 6,9). Faktoren er derfor valgt mot målt snødybde på de tre stasjonene på Sunnmøre, med temperaturen kalibrert mot målt på hver stasjon (`PF=1.2,1.3 node klimatemp.js`):
+
+| Faktor på ERA5-nedbøren | Snø, snitt modell / målt | Feil | Liabygda | Ørskogfjell | Strandafjellet | Påske |
+|---|---|---|---|---|---|---|
+| 1,0 | 28 / 39 cm | 16,6 cm | 25 / 31 | 16 / 23 | 46 / 70 | 36 / 59 cm |
+| **1,2 (valgt)** | 39 / 39 | 14,6 | 36 / 31 | 22 / 23 | 63 / 70 | 54 / 59 |
+| 1,3 | 44 / 39 | 16,4 | 41 / 31 | 26 / 23 | 71 / 70 | 64 / 59 |
+| 1,2 bare under 1 °C | 37 / 39 | 14,1 | 33 / 31 | 21 / 23 | 60 / 70 | 50 / 59 |
+
+Alle tre stasjonene lå 20–35 % for lavt uten faktor, så det er et felles avvik i området og ikke én stasjon. Faktoren ligger mellom analysen (+6 %) og seNorge (+28 %). Den ligger i `klima-lokal.js` (`pf`) og brukes på klimasiden, i sammenligningen og i sesongvarselet. Klimamodellenes nedbør skaleres mot ERA5 og får dermed samme faktor. På Bjorli traff snøen uten faktor (50 mot 54 cm).
+
+Svakhet: faktoren er valgt mot snø, så den retter også opp andre feil i snømodellen på disse stasjonene. Regn om sommeren blir 20 % for høyt, men det brukes ikke.
+
+**2. Sesongvarselet (langtidsutsikten på prognosesiden) ga altfor mye snø i Almåslia.** «Tidligere vintre» kjørte snømodellen med rå ERA5, som er 2,5 °C for kald i Almåslia, og SEAS5 ble korrigert mot den samme for kalde normalen. Kalibreringen på klimasiden (del 9 og 10) var aldri tatt i bruk her. Nå justeres ERA5 først (`adjustEra5` i `index.html`, `adjustHourly` i `klima-kjerne.js`): mot målt temperatur og med nedbørfaktor der stedet har lokal kalibrering, ellers med 30 % av forskjellen mot analysen som på klimasiden. Tillegget regnes ut fra døgnets middeltemperatur og nedbør og legges på alle timene i døgnet.
+
+**3. SEAS5 flyttes for nedbørsdøgn og tørre døgn hver for seg** (`correctSeas`). Med én forskyvning per måned ble SEAS5 liggende langt under tidligere vintre etter at ERA5 var rettet (11 mot 39 cm 1. april): nedbørsdøgn er mildere enn tørre døgn, forskjellen er mindre i SEAS5s grove ruter, og nedbørsværet ble for mildt. Nå flyttes temperaturen mot ERA5-normalen for samme slags døgn i måneden (minst 1 mm, eller tørt).
+
+Almåslia 31. desember 2026, fra 7 cm snø. Median snødybde, SEAS5 / tidligere vintre:
+
+| | 1. feb. | 1. mars | 1. april | Sjanse for ≥ 10 cm 1. april |
+|---|---|---|---|---|
+| Før | 57 / 58 cm | 71 / 90 cm | 73 / 88 cm | 98 / 97 % |
+| ERA5 justert, SEAS5 som før | 27 / 41 | 29 / 61 | 11 / 39 | 51 / 74 % |
+| ERA5 justert, SEAS5 for nedbørsdøgn og tørre døgn (nå) | 39 / 41 | 48 / 61 | 28 / 39 | 75 / 74 % |
+
+På Bogneset (uten lokal kalibrering) er justeringen +0,7 °C i desember–februar, og utsikten er nesten uendret.
 
 ## Kjente begrensninger
 
 * Nedbøren er ikke høydejustert: bare temperaturen nedskaleres. Orografisk forsterkning mangler, så nedbøren er trolig for lav høyt til fjells.
 * Ingen snøfokk, ingen skog eller avskjæring, ingen strålingsterm i smeltingen.
-* Kalibreringen er gjort mot seNorge (del 7), ikke direkte mot snømålinger. Neste steg kan være stasjonsdata fra Frost (MET) og et lokalt tillegg som avhenger av værtype (f.eks. snø/ikke snø).
+* Temperaturkorreksjonen av prognosene (del 7) er laget mot seNorge. Snømodellen og klimasiden er senere kontrollert mot målinger (del 8–11), men lokal kalibrering mot målt temperatur finnes bare for Almåslia og Bjorli hyttefelt.
 * RH nedskaleres ikke med høyden.
 * ERA5 (ca. 30 km) og SEAS5 har grovere nedbør enn de korte prognosene. Systematiske forskjeller i nedbør mellom ERA5 og SEAS5 er ikke korrigert.
 

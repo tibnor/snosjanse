@@ -192,7 +192,7 @@
       <ul>
         <li><b>Kilder:</b> ECMWF IFS ensemble (51 medlemmer, 15 døgn), NOAA GEFS 0,5° (31 medlemmer, 35 døgn) og ECCC GEM global ensemble (21 medlemmer, 16 døgn, 39 døgn fra mandags- og torsdagskjøringene). Rådata fra hvert medlem hentes fra modellsentrenes kjøringer via Open-Meteo sitt ensemble-API, siden ECMWF og NOAA bare leverer GRIB-filer som en nettleser ikke kan lese direkte. Ingen etterbehandling eller glatting er gjort av andre enn denne siden.</li>
         <li><b>EC46</b> er ECMWFs utvidede prognose (51 medlemmer, 46 døgn, 6-timers oppløsning). Den brukes bare på dager der ECMWF IFS ensemble ikke har data, slik at ECMWF ikke telles dobbelt.</li>
-        <li><b>Langtidsutsikt</b>: snømodellen kjøres fra dagens snødekke med ECMWF SEAS5 sesongprognose (51 medlemmer, ca. 7 måneder) og med været fra hver av de 35 siste vintrene (ERA5, samme kalenderdatoer). De tidligere vintrene viser hva et vanlig år gir fra dagens utgangspunkt. Hydrologer kaller metoden ESP. Det er forskjellen mellom de to som viser om sesongprognosen sier noe. Treffsikkerheten til sesongprognoser i Norge er lav, særlig for nedbør.</li>
+        <li><b>Langtidsutsikt</b>: snømodellen kjøres fra dagens snødekke med ECMWF SEAS5 sesongprognose (51 medlemmer, ca. 7 måneder) og med været fra hver av de 35 siste vintrene (ERA5, samme kalenderdatoer). ERA5 er for kald i norske daler om vinteren, så temperaturen justeres først: mot målt temperatur i Almåslia og Bjorli hyttefelt, ellers mot en finmasket analyse. De tidligere vintrene viser hva et vanlig år gir fra dagens utgangspunkt. Hydrologer kaller metoden ESP. Det er forskjellen mellom de to som viser om sesongprognosen sier noe. Treffsikkerheten til sesongprognoser i Norge er lav, særlig for nedbør.</li>
         <li><b>Sannsynlighet</b> = andelen av alle medlemmer (fra modellene du har valgt) som gir minst terskelverdien. Etter dag 15–16 er det bare GEFS (og GEM på mandager/torsdager) igjen, så tallene bygger på færre medlemmer og er mindre pålitelige.</li>
         <li><b>Snømodell</b> (standard): hvert ensemblemedlem kjøres gjennom en enkel lagdelt snødekkemodell time for time, med temperaturen nedskalert til høyden du har valgt (modellrutene er 25–50 km store og har en «gjennomsnittshøyde»).
           <ul>
@@ -212,6 +212,8 @@
 </main>
 
 <script src="snomodell.js"></script>
+<script src="klima-kjerne.js"></script>
+<script src="klima-lokal.js"></script>
 <script>
 (() => {
 'use strict';
@@ -1157,11 +1159,35 @@ function correctSeas(data, era){
   const ms = Object.keys(off).sort();
   if (!ms.length) return;
   const near = m => off[m] !== undefined ? m : ms.reduce((b, x) => Math.abs(+x - +m) < Math.abs(+b - +m) ? x : b, ms[0]);
-  for (const M of Object.values(data.members)){
-    if (M.temperature_2m) M.temperature_2m = M.temperature_2m.map((v, i) => v == null ? v : v - off[near(data.time[i].slice(5, 7))]);
+  for (const M of Object.values(data.members))
     if (M.precipitation) M.precipitation = M.precipitation.map((v, i) => v == null ? v : v * fac[near(data.time[i].slice(5, 7))]);
+  // Temperaturen flyttes for nedbørsdøgn (minst 1 mm) og tørre døgn hver for seg, mot ERA5-normalen for samme
+  // slags døgn i måneden. Nedbørsdøgn er mildere enn tørre døgn om vinteren, og forskjellen er mindre i SEAS5s
+  // grove ruter. Én felles forskyvning ga for mildt nedbørsvær og dermed for lite snø.
+  const WET = 1, cls = { era: {}, seas: {} };
+  const add = (o, m, w, t) => { const a = o[m] || (o[m] = [[0, 0], [0, 0]]); a[w][0] += t; a[w][1]++; };
+  const ed = window.Klima.dailyFromHourly(era);
+  for (let i = 0; i < ed.time.length; i++) if (ed.T[i] != null) add(cls.era, ed.time[i].slice(5, 7), ed.P[i] >= WET ? 0 : 1, ed.T[i]);
+  const days = [];                                   // [start, slutt) per døgn i prognosen
+  for (let i = 0; i < data.time.length; ){ let j = i; while (j < data.time.length && data.time[j].slice(0, 10) === data.time[i].slice(0, 10)) j++; days.push([i, j]); i = j; }
+  const wetOf = new Map();
+  for (const [id, M] of Object.entries(data.members)){
+    if (!M.temperature_2m) continue;
+    const w = days.map(([a, b]) => { let p = 0; if (M.precipitation) for (let k = a; k < b; k++) p += M.precipitation[k] ?? 0; return p >= WET ? 0 : 1; });
+    wetOf.set(id, w);
+    days.forEach(([a, b], d) => { let t = 0, n = 0; for (let k = a; k < b; k++) if (M.temperature_2m[k] != null){ t += M.temperature_2m[k]; n++; } if (n) add(cls.seas, data.time[a].slice(5, 7), w[d], t / n); });
   }
-  data.tOffset = off; data.pFactor = fac;
+  const offC = {};
+  for (const m of ms){
+    const e = cls.era[m], q = cls.seas[m];
+    offC[m] = [0, 1].map(w => e && q && e[w][1] >= 60 && q[w][1] >= 60 ? q[w][0] / q[w][1] - e[w][0] / e[w][1] : off[m]);
+  }
+  for (const [id, M] of Object.entries(data.members)){
+    if (!M.temperature_2m) continue;
+    const w = wetOf.get(id);
+    days.forEach(([a, b], d) => { const o = offC[near(data.time[a].slice(5, 7))][w[d]]; for (let k = a; k < b; k++) if (M.temperature_2m[k] != null) M.temperature_2m[k] -= o; });
+  }
+  data.tOffset = off; data.pFactor = fac; data.tOffsetWetDry = offC;
 }
 
 // ---------- langtidsutsikt: SEAS5 og tidligere vintre (ERA5) ----------
@@ -1209,6 +1235,23 @@ async function fetchEra5(loc, onWait){
   const out = { time: h.time || [], T: h.temperature_2m, RH: h.relative_humidity_2m, P: h.precipitation, U: h.wind_speed_10m };
   idbSet(u, out);
   return out;
+}
+// ERA5 er for kald i norske daler om vinteren (2,5 °C i Almåslia). Rå ERA5 ga derfor altfor mye snø både i
+// «tidligere vintre» og i SEAS5, som korrigeres mot ERA5-normalen. Samme justering som på klimasiden:
+// mot målt temperatur der stedet har lokal kalibrering (klima-lokal.js, også faktor på nedbøren), ellers
+// 30 % av forskjellen mot den finmaskede analysen fra 2023. Se SNOMODELL.md del 9–11.
+async function adjustEra5(loc, era){
+  const K = window.Klima, cal = K.findLocal(loc, window.KlimaLokal);
+  if (cal){ K.adjustHourly(era, cal); return { cal }; }
+  try {
+    const end = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+    const j = await fetchJson(`${HIST_API}${locQuery(loc)}&daily=temperature_2m_mean&start_date=2023-01-01&end_date=${end}`);
+    const hist = { time: j.daily.time, T: j.daily.temperature_2m_mean, Tx: j.daily.temperature_2m_mean, Tn: j.daily.temperature_2m_mean };
+    const off = K.localOffsets(K.dailyFromHourly(era), hist, '2023-01-01', 0.3);
+    if (!off.n.some(n => n >= 45)) return {};
+    K.adjustHourly(era, null, off.T);
+    return { off: off.T };
+  } catch(e){ return {}; }
 }
 // Kjør én serie (tidspunkter + verdier) fra startsnødekket; returnerer {dato: dybde kl. 12}
 function runSeries(pack0, times, get, dts){
@@ -1278,7 +1321,8 @@ async function loadLong(force){
   const lng = {};
   await Promise.all([
     fetchSeas5(loc).then(d => lng.seas = { data: d }, e => lng.seas = { error: e.message || String(e) }),
-    fetchEra5(loc, () => { if (current.entry === entry) $('longStatus').innerHTML = '<span class="spin"></span>Open-Meteo-grensen er nådd, prøver igjen om ett minutt …'; }).then(d => lng.era = { data: d }, e => lng.era = { error: e.message || String(e) }),
+    fetchEra5(loc, () => { if (current.entry === entry) $('longStatus').innerHTML = '<span class="spin"></span>Open-Meteo-grensen er nådd, prøver igjen om ett minutt …'; })
+      .then(async d0 => { const d = { ...d0, T: d0.T.slice(), P: d0.P.slice() }; lng.era = { data: d, adj: await adjustEra5(loc, d) }; }, e => lng.era = { error: e.message || String(e) }),
   ]);
   if (current.entry !== entry) return;
   $('longStatus').innerHTML = '<span class="spin"></span>Kjører snømodellen …';
@@ -1302,6 +1346,11 @@ function renderLong(){
   $('longCorr').textContent = offs.length
     ? `SEAS5 er ikke høydejustert av Open-Meteo og har grove ruter. Den er derfor korrigert måned for måned slik at snittet treffer normalen på stedet: temperatur ${nf(Math.min(...offs))} til ${nf(Math.max(...offs))} °C, nedbør ×${nf(Math.min(...facs))}–${nf(Math.max(...facs))}. Et varmere/kaldere signal fra SEAS5 forsvinner da; variasjonen innen måneden og mellom medlemmene beholdes.`
     : 'SEAS5 er ikke korrigert (mangler værdata fra tidligere vintre) og har trolig store systematiske feil.';
+  const adj = src.era && src.era.adj, kom = v => (v >= 0 ? '+' : '−') + nf(Math.abs(v));
+  $('longCorr').textContent += adj && adj.cal
+    ? ` Været fra tidligere vintre (ERA5) er flyttet til målt temperatur på stedet (${adj.cal.kilde})` + (adj.cal.pf && adj.cal.pf !== 1 ? `, og nedbøren er ganget med ${nf(adj.cal.pf)}.` : '.')
+    : adj && adj.off ? ` Temperaturen i tidligere vintre (ERA5) er justert ${kom((adj.off[11] + adj.off[0] + adj.off[1]) / 3)} °C desember–februar og ${kom((adj.off[2] + adj.off[3]) / 2)} °C mars–april mot en finmasket analyse.`
+    : ' Temperaturen i tidligere vintre (ERA5) er ikke justert lokalt og er trolig for lav i daler.';
   const dates = res.dates;
   renderFan($('chartLong'), dates, d => res.seas[d] || [], { unit:'cm', min0:true, months:true,
     second: { get: d => res.clim[d] || [], color:'#8a8f98' } });

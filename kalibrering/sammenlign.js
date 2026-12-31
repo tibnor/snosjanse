@@ -60,7 +60,7 @@ const have = MODELS.filter(([id]) => sites.every(s => fs.existsSync(`${__dirname
 out.models = have.map(m => m[1]);
 for (const s of sites){
   const cal = globalThis.KlimaLokal.find(x => x.id === s.id);
-  const eraRaw = K.parseDaily(rd(s.id + '_era.json')), era = K.applyQM(eraRaw, cal.qm);
+  const eraRaw = K.parseDaily(rd(s.id + '_era.json')), era = K.applyLocal(eraRaw, cal);
   const o = { id: s.id, name: s.short, elev: s.elev, kilde: cal.kilde, eraRaw: stats(winters(eraRaw, HIST[0], HIST[1])), era: stats(winters(era, HIST[0], HIST[1])),
               eraNy: stats(winters(era, 2017, 2026)), models: [] };
   const allH = [], allF = [];

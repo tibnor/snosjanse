@@ -56,6 +56,9 @@ const METHODS = {
   'målt våt/tørr': t => K.applyWetDry(t.era, K.wetDryOffsets(t.era, t.obsS, '2010-01-01', WET)),
   'målt kvantil våt/tørr': t => K.applyQM(t.era, K.qmOffsets(t.era, t.obsS, '2010-01-01', WET)),
   'målt kvantil + seNorge-nedbør': t => { const a = K.applyQM(t.era, K.qmOffsets(t.era, t.obsS, '2010-01-01', WET)); const f = snRatio(t); return { ...a, P: a.P.map(v => v == null ? v : v * f) }; },
+  ...Object.fromEntries((process.env.PF || '').split(',').filter(Boolean).flatMap(f => [
+    [`målt kvantil, nedbør × ${f}`, t => { const a = K.applyQM(t.era, K.qmOffsets(t.era, t.obsS, '2010-01-01', WET)); return { ...a, P: a.P.map(v => v == null ? v : v * f) }; }],
+    [`målt kvantil, nedbør × ${f} under 1 °C`, t => { const a = K.applyQM(t.era, K.qmOffsets(t.era, t.obsS, '2010-01-01', WET)); return { ...a, P: a.P.map((v, i) => v == null ? v : v * (a.T[i] < 1 ? f : 1)) }; }]])),
   'analyse kvantil våt/tørr': t => K.applyQM(t.era, K.qmOffsets(t.era, t.hf, '2023-01-01', WET)),
 };
 for (const s of (process.env.SH || '').split(',').filter(Boolean)){
