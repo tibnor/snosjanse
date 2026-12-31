@@ -252,6 +252,82 @@ Klimasiden henter derfor historisk prognose fra 2023 for stedet og legger 30 % a
 
 **Svakheter.** Fire stasjoner i ett område og fire vintre er lite, og verdiene kan passe dårligere andre steder i landet. Analysen (MET Nordic via Open-Meteo) er for mild på dalstasjonene, trolig fordi høydejusteringen med fast temperaturfall ikke fanger kald luft i dalbunnen. Derfor gir innkjøringen av snødekket på prognosesiden fortsatt noe for lite snø på slike steder (16 mot 23 cm). Andelen 30 % er valgt etter treff mot snødybde, ikke utledet fysisk.
 
+## 10. Temperaturen på klimasiden mot målinger, Almåslia og Bjorli hyttefelt (desember 2026)
+
+I del 9 ble ERA5 justert med 30 % av forskjellen mot analysen. Andelen ble valgt for å treffe målt snødybde, ikke målt temperatur, og vinteren ble stående ca. 1 °C for kald (tabellen under). Her er temperaturen kalibrert direkte mot målinger for de to stedene, og kontrollert mot snø etterpå. Skript: `kalibrering/klimatemp.py`, `klimatemp.js`, `klimasno.js`, `klimalokal.js` og `sammenlign.js`.
+
+**Målinger.**
+
+* **Frost (MET):** døgnverdier fra 2010 for åtte stasjoner. Bjorli (SN61630, 579 moh) har temperatur, nedbør, snødybde, fuktighet og vind for 16 vintre. E136 Bjorli, Brustuglia og Lora har temperatur. På Sunnmøre: FV650 Liabygda, E39 Ørskogfjell og FV60 Strandafjellet (temperatur og snødybde) og Grønning.
+* **Netatmo:** døgnmiddel, -min og -maks. Almåslia: medianen av ti stasjoner innen 2 km, høydejustert til 389 moh (2 046 døgn, 2021–2026). Bjorli hyttefelt (62,268° N, 8,190° Ø, 625 moh): medianen av ti stasjoner på 590–700 moh, uten høydejustering (2 369 døgn, 2018–2026).
+* **seNorge (NVE):** temperatur, nedbør og snø fra 1980 for alle punktene, til sammenligning.
+
+**Hyttefeltet på Bjorli er mildere enn målestasjonen.** Netatmo-stasjonene i lia er 1–2 °C varmere enn stasjonen i dalbunnen fra desember til februar (2,0 °C på tørre døgn, 1,0 °C på nedbørsdøgn). Forskjellen ligger i nettene: døgnets laveste temperatur er 3–4 °C høyere i lia, døgnets høyeste omtrent lik. Det er kald luft som samler seg i dalbunnen, ikke målefeil. Stasjonene på 700–765 moh er like milde som dem på 600 moh om vinteren, så det er ikke brukt noe temperaturfall med høyden.
+
+**1. ERA5 mot målt temperatur** (november–april, °C, alle døgn / nedbørsdøgn med minst 1 mm i ERA5 / tørre døgn):
+
+| | ERA5 | Analysen (MET Nordic) |
+|---|---|---|
+| Almåslia (Netatmo) | −2,5 / −1,7 / −3,5 | +0,5 / +0,4 / +0,5 |
+| Bjorli hyttefelt (Netatmo) | −1,3 / −0,9 / −1,7 | +0,1 / +0,1 / 0,0 |
+| Bjorli målestasjon | +0,1 / −0,2 / +0,4 | +0,3 / +0,2 / +0,3 |
+| Liabygda | −1,6 / −1,0 / −2,4 | +1,7 / +1,2 / +2,3 |
+| Ørskogfjell | −1,7 / −1,4 / −2,0 | +0,3 / +0,2 / +0,4 |
+| Strandafjellet | −1,7 / −1,4 / −2,2 | +0,3 / +0,2 / +0,4 |
+
+ERA5 er 1,5–2,5 °C for kald på Sunnmøre og treffer i dalbunnen på Bjorli. I hyttefeltet på Bjorli er ERA5 riktig i november–januar og 1–3 °C for kald i februar–april. Avviket er størst på tørre døgn og i de kaldeste døgnene.
+
+**2. Metoden som er valgt: kvantiljustering for nedbørsdøgn og tørre døgn** (`qmOffsets` og `applyQM` i `klima-kjerne.js`). For hver kalendermåned (med nabomånedene) og for nedbørsdøgn og tørre døgn hver for seg flyttes ERA5-temperaturen til samme kvantil i den målte fordelingen (11 kvantiler, 5–95 %). Maks og min flyttes like mye som middelet. Tabellene for de to stedene ligger i `klima-lokal.js` og brukes av klimasiden når stedet ligger innen 500 m og 60 høydemeter. Klimamodellene korrigeres deretter mot den justerte ERA5-serien som før (del 6).
+
+Alternativene er testet ved å kalibrere mot målt temperatur på hver stasjon og kjøre snømodellen med justert ERA5 mot målt snødybde samme sted. Temperatur: avvik / gjennomsnittlig feil, november–april. Snø: snitt modell / målt, og andel døgn med minst 10 cm rundt jul, vinterferie og påske (modell / målt).
+
+| Sunnmøre (tre stasjoner med snø, Almåslia med i temperaturen) | Temperatur | Snø | Jul | Vinterferie | Påske |
+|---|---|---|---|---|---|
+| ERA5 rå | −1,9 / 2,1 °C | 64 / 39 cm | 100 / 71 % | 100 / 88 % | 90 / 70 % |
+| 30 % av analysen (del 9) | −1,0 / 1,7 | 39 / 39 | 93 / 71 | 99 / 88 | 65 / 70 |
+| 100 % av analysen | +1,0 / 1,8 | 10 / 39 | 43 / 71 | 45 / 88 | 26 / 70 |
+| Målt, ett tillegg per måned | 0,0 / 1,5 | 18 / 39 | 54 / 71 | 73 / 88 | 48 / 70 |
+| Målt, nedbørsdøgn og tørre døgn hver for seg | 0,0 / 1,3 | 24 / 39 | 72 / 71 | 83 / 88 | 57 / 70 |
+| **Målt, kvantiler for nedbørsdøgn og tørre døgn (valgt)** | −0,1 / 1,3 | 28 / 39 | 78 / 71 | 90 / 88 | 60 / 70 |
+
+| Bjorli målestasjon (16 vintre) | Temperatur (fem punkter) | Snø | Påske |
+|---|---|---|---|
+| ERA5 rå | −0,5 / 2,1 °C | 63 / 54 cm | 107 / 86 cm |
+| 30 % av analysen (del 9) | −0,3 / 2,0 | 63 / 54 | 103 / 86 |
+| **Målt, kvantiler (valgt)** | 0,0 / 1,8 | 50 / 54 | 77 / 86 |
+
+Den valgte metoden gir riktig temperatur både på nedbørsdøgn og tørre døgn, den minste feilen fra døgn til døgn, og en snøhyppighet rundt jul og vinterferie som stemmer med målt. Med 30 % var snittet for snødybden riktig, men bare fordi en for kald temperatur ga for mange snødøgn (93 mot 71 % rundt jul). Ett tillegg per måned gir for lite snø: ERA5 treffer best i kalde snøvær, og et fast tillegg gjør snøvær til regn. Analysen kan ikke brukes som fasit alene: den er 0,3–1,7 °C for mild på stasjonene på Sunnmøre, og da forsvinner snøen.
+
+For steder uten lokal kalibrering brukes fortsatt 30 % av analysen (del 9).
+
+**3. Snømodellen på Bjorli.** Med målt temperatur, fuktighet og vind på målestasjonen og seNorges nedbør gir snømodellen 54 cm i snitt mot 54 cm målt (feil 12,5 cm), 99 mot 93 cm i vinterferien og 70 mot 83 cm i april. Med nedbørmålerens egne tall blir det 36 cm: måleren fanger en tredel mindre vinternedbør enn seNorge regner med (2,3 mot 3,1 mm per døgn). Uten døgnsvingning i temperaturen blir det for mye snø (68 cm). Snømodellen fra del 9 er derfor beholdt uendret.
+
+**4. Nedbøren.** ERA5 har 3,7 mm per døgn på Bjorli om vinteren (seNorge 3,1, analysen 2,3) og 5,4 mm i Almåslia (seNorge 6,9, analysen 5,7). Å skalere ERA5-nedbøren til seNorge ga dårligere treff mot målt snø (Bjorli 39 mot 54 cm) og er ikke tatt i bruk.
+
+**5. Bjorli mot Almåslia (`sammenlign.html`).** `sammenlign.js` kjører hele kjeden for de to stedene og lagrer resultatet i `sammenlign-data.js`: justert ERA5 for 1991–2020 og de siste ti vintrene, og de sju klimamodellene for vintrene 2021–2050. Julaften er 24. desember, vinterferien 18.–24. februar (uke 8), og påsken palmesøndag–2. påskedag for de ti påskene 2027–2036. Spennet er laveste og høyeste verdi blant de sju modellene.
+
+Sjanse for minst 10 cm snø, og døgnmiddeltemperatur. I parentes spennet mellom de sju modellene:
+
+| | Modeller 2021–2050 | Historisk vær 1991–2020 | Siste ti vintre (2017–2026) | Temperatur 2021–2050 |
+|---|---|---|---|---|
+| Julaften, Bjorli hyttefelt | 98 % (90–100) | 100 % | 100 % | −5,4 °C (−7,4 til −3,9) |
+| Julaften, Almåslia | 68 % (47–90) | 83 % | 90 % | −1,3 °C (−2,8 til −0,2) |
+| Vinterferien, Bjorli hyttefelt | 100 % (100–100) | 100 % | 100 % | −4,4 °C (−5,2 til −3,3) |
+| Vinterferien, Almåslia | 86 % (59–95) | 97 % | 87 % | −0,7 °C (−1,3 til +0,2) |
+| Påsken, Bjorli hyttefelt | 95 % (87–99) | 99 % | 84 % | +1,8 °C (+1,3 til +2,1) |
+| Påsken, Almåslia | 46 % (19–71) | 74 % | 44 % | +3,5 °C (+2,9 til +3,8) |
+
+For påsken 2027 (28. mars) er sjansen 100 % på Bjorli og 66 % i Almåslia (36–87 %). Rå ERA5 ga 100 % for alle høytidene begge steder, og 128 cm som vanlig snødybde i Almåslia i påsken mot 36 cm med riktig temperatur.
+
+Kontroll mot målt snø på Bjorli målestasjon: alle de 16 påskene 2011–2026 hadde minst 22 cm på påskedag, og alle julaftener minst 16 cm. Modellen gir 84 % for hyttefeltet de siste ti vintrene, altså noe lavt. Den smelter bort snøen for tidlig i snøfattige år (2025 og 2026).
+
+**Svakheter.**
+
+* Netatmo-stasjoner står ofte ved hus og kan vise 0,5–1 °C for mye, særlig på solrike døgn i april (døgnets høyeste er 2 °C over målestasjonen på tørre døgn i april, mot 0,7 °C ellers). Det gjør i så fall vårtemperaturen litt for høy og påskesnøen litt for liten.
+* Snøen på Sunnmøre blir fortsatt noe for liten med riktig temperatur (28 mot 39 cm, mest på Strandafjellet). Nedbøren i ERA5 er trolig for lav i kalde byger fra nordvest. Tallene for Almåslia er derfor heller for lave enn for høye.
+* Kalibreringen bygger på 5–8 år med Netatmo-målinger og brukes på ERA5 tilbake til 1980. Den forutsetter at ERA5s feil har vært den samme hele tiden.
+* Klimamodellene følger utslippsbanen SSP5-8.5, men varmer mindre enn det som er målt det siste tiåret (se tallene over for «siste ti vintre»).
+
 ## Kjente begrensninger
 
 * Nedbøren er ikke høydejustert: bare temperaturen nedskaleres. Orografisk forsterkning mangler, så nedbøren er trolig for lav høyt til fjells.

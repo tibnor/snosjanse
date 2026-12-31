@@ -18,9 +18,9 @@ FH = {}
 if os.environ.get("FROST_ID"): FH["Authorization"] = "Basic " + base64.b64encode((os.environ["FROST_ID"] + ":").encode()).decode()
 NH = {"Authorization": "Bearer " + os.environ.get("NETATMO_TOKEN", "x")}
 
-def get(u, hdr={}, n=4, wait=20):
+def get(u, hdr={}, n=4, wait=20, timeout=240):
     for k in range(n):
-        try: return json.load(urllib.request.urlopen(urllib.request.Request(u, headers=hdr), timeout=240))
+        try: return json.load(urllib.request.urlopen(urllib.request.Request(u, headers=hdr), timeout=timeout))
         except urllib.error.HTTPError as e:
             body = e.read()[:200].decode("utf8", "replace")
             if e.code in (404, 412): return None            # Frost: ingen data
@@ -91,24 +91,38 @@ def senorge():
             out[th] = [None if v == 65535 else v for v in j["Data"]]; out["alt"] = j["Altitude"]; out["start"] = j["StartDate"]
         json.dump(out, open(fn, "w")); print(pid, "seNorge", out["alt"], "moh", len(out["tm"]), out["start"])
 
+def chunks(url, a, b, step, pause=2):
+    # henter år for år og setter sammen (lange forespørsler henger eller avvises)
+    out = None
+    for y in range(int(a[:4]), int(b[:4]) + 1, step):
+        s0, s1 = max(a, f"{y}-01-01"), min(b, f"{y + step - 1}-12-31")
+        if s0 > s1: continue
+        j = get(f"{url}&start_date={s0}&end_date={s1}", timeout=90)
+        if out is None: out = j
+        else:
+            for k, v in j["daily"].items(): out["daily"][k] += v
+        time.sleep(pause)
+    return out
+
 def om():
     pts = [(s[0], s[2], s[3], s[4], "1980-09-01") for s in SITES]
     for sid in ST:
         s = json.load(open(f"{D}/{sid}.json")); pts.append((sid, s["lat"], s["lon"], s["masl"], S))
     for pid, lat, lon, masl, start in pts:
         q = f"?latitude={lat}&longitude={lon}&elevation={masl}&daily={DAILY}&wind_speed_unit=ms&timezone=Europe%2FOslo"
-        for kind, u in [("era", f"https://archive-api.open-meteo.com/v1/archive{q}&start_date={start}&end_date={E}"),
-                        ("hf", f"https://historical-forecast-api.open-meteo.com/v1/forecast{q}&start_date=2023-01-01&end_date={E}")]:
+        for kind, u, a, step in [("era", "https://archive-api.open-meteo.com/v1/archive" + q, start, 10),
+                                 ("hf", "https://historical-forecast-api.open-meteo.com/v1/forecast" + q, "2023-01-01", 1)]:
             fn = f"{D}/{pid}_{kind}.json"
             if os.path.exists(fn): continue
-            json.dump(get(u), open(fn, "w")); print(pid, kind); time.sleep(3)
+            json.dump(chunks(u, a, E, step), open(fn, "w")); print(pid, kind, flush=True)
 
 def cmip():
-    for sid, name, lat, lon, masl in SITES:
-        q = f"?latitude={lat}&longitude={lon}&elevation={masl}&daily={DAILY}&wind_speed_unit=ms&timezone=Europe%2FOslo"
-        for m in CMIP:
+    # modell for modell, så begge stedene har de samme modellene hvis døgnkvoten tar slutt underveis
+    for m in CMIP:
+        for sid, name, lat, lon, masl in SITES:
+            q = f"?latitude={lat}&longitude={lon}&elevation={masl}&daily={DAILY}&wind_speed_unit=ms&timezone=Europe%2FOslo"
             fn = f"{D}/{sid}_{m}.json"
             if os.path.exists(fn): continue
-            json.dump(get(f"https://climate-api.open-meteo.com/v1/climate{q}&models={m}&start_date=1990-09-01&end_date=2050-12-31"), open(fn, "w")); print(sid, m); time.sleep(8)
+            json.dump(chunks(f"https://climate-api.open-meteo.com/v1/climate{q}&models={m}", "1990-09-01", "2050-12-31", 10, 4), open(fn, "w")); print(sid, m, flush=True)
 
 for step in sys.argv[1:] or ["frost", "netatmo", "om", "cmip"]: {"frost": frost, "netatmo": netatmo, "senorge": senorge, "om": om, "cmip": cmip}[step]()

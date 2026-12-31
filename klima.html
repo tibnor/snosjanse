@@ -92,7 +92,7 @@
 <header>
   <h1>Snøsjanse – klima og påske</h1>
   <div class="sub">Snødybde simulert sesong for sesong med samme snømodell som prognosene, ut fra historisk vær (ERA5) og sju klimamodeller fram til 2050.</div>
-  <nav class="nav"><a href="index.html" id="navFc">Prognose 35 døgn</a><a href="klima.html" class="on">Klima og påske</a></nav>
+  <nav class="nav"><a href="index.html" id="navFc">Prognose 35 døgn</a><a href="klima.html" class="on">Klima og påske</a><a href="sammenlign.html">Bjorli mot Almåslia</a></nav>
 </header>
 <main>
   <nav class="tabs" id="tabs"></nav>
@@ -164,7 +164,7 @@
     <details>
       <summary>Om dataene og utregningen</summary>
       <ul>
-        <li><b>Historisk vær:</b> ERA5 og ERA5-Land (ECMWF-reanalyse, ca. 9–25 km) fra 1980, døgnverdier via Open-Meteos arkiv-API, med temperaturen nedskalert til høyden du har valgt. Dette er det beste anslaget på faktisk vær, men det er ikke målinger fra stedet. ERA5 er for grov for norske daler og for kald om vinteren (2–3 °C på Sunnmøre). Temperaturen justeres derfor måned for måned mot en finmasket analyse for samme punkt fra 2023 og fram til i dag (Open-Meteos historiske prognose, i Norden MET Nordic på 1 km). Bare 30 % av forskjellen legges til: avviket er mye mindre på nedbørsdøgn enn på klare, kalde døgn, og 30 % traff best mot målt snødybde på fire stasjoner nær Stordalen. Statuslinjen viser justeringen.</li>
+        <li><b>Historisk vær:</b> ERA5 og ERA5-Land (ECMWF-reanalyse, ca. 9–25 km) fra 1980, døgnverdier via Open-Meteos arkiv-API, med temperaturen nedskalert til høyden du har valgt. Dette er det beste anslaget på faktisk vær, men det er ikke målinger fra stedet. ERA5 er for grov for norske daler og for kald om vinteren (2–3 °C på Sunnmøre). Temperaturen justeres derfor måned for måned mot en finmasket analyse for samme punkt fra 2023 og fram til i dag (Open-Meteos historiske prognose, i Norden MET Nordic på 1 km). Bare 30 % av forskjellen legges til: avviket er mye mindre på nedbørsdøgn enn på klare, kalde døgn, og 30 % traff best mot målt snødybde på fire stasjoner nær Stordalen. Temperaturen blir da fortsatt ca. 1 °C for kald om vinteren. For <b>Almåslia og Bjorli hyttefelt</b> er ERA5 i stedet flyttet til målt temperatur (medianen av ti Netatmo-stasjoner hvert sted), med egne tillegg for nedbørsdøgn og tørre døgn og for kalde og milde døgn. Da stemmer både temperaturen og snøen: kontrollert mot målt snødybde på Bjorli målestasjon (16 vintre) og tre stasjoner på Sunnmøre. Statuslinjen viser hvilken justering som er brukt. Se også <a href="sammenlign.html">Bjorli mot Almåslia</a>.</li>
         <li><b>Klimamodeller:</b> sju globale høyoppløste modeller fra CMIP6 HighResMIP (CMCC-CM2-VHR4, EC-Earth3P-HR, FGOALS-f3-H, HiRAM-SIT-HR, MPI-ESM1-2-XR, MRI-AGCM3-2-S, NICAM16-8S) via Open-Meteos klima-API, med høyutslippsscenarioet SSP5-8.5 etter 2015. Fram mot 2050 er forskjellen mellom scenarioene liten.</li>
         <li><b>Biaskorreksjon:</b> Open-Meteo har allerede korrigert dataene. I tillegg korrigeres hver modell her mot (lokalt justert) ERA5 for samme punkt i 1991–2020, måned for måned: temperaturen med trendbevarende kvantilkorreksjon (slik at fordelingen, og dermed antall mildværsdøgn, blir som i ERA5, mens modellens egen oppvarming beholdes), og nedbøren med et fast forhold per måned.</li>
         <li><b>Snømodellen</b> er den samme som på prognosesiden (fase etter Jennings mfl. 2018, nysnøtetthet fra Crocus, setning fra SNOW-17, graddøgnsmelting). Den kjøres time for time fra 1. september med bart underlag. Døgnverdiene gjøres om til timer: temperaturen følger en døgnkurve mellom min og maks, mens nedbør, fuktighet og vind fordeles jevnt.</li>
@@ -178,6 +178,7 @@
 
 <script src="snomodell.js"></script>
 <script src="klima-kjerne.js"></script>
+<script src="klima-lokal.js"></script>
 <script>
 (() => {
 'use strict';
@@ -204,6 +205,7 @@ const CLIM_MODELS = [
 const DEFAULT_LOCS = [
   { id:'bogneset', name:'Bogneset', lat:62.4555, lon:6.2506, elev:10 },
   { id:'almaslia', name:'Almåslia', lat:62.3958, lon:7.1972, elev:389.2 },
+  { id:'bjorli', name:'Bjorli hyttefelt', lat:62.268, lon:8.19, elev:625 },
 ];
 const MONTHS = ['jan','feb','mar','apr','mai','jun','jul','aug','sep','okt','nov','des'];
 const EASTER_C = '#c8641e';     // påskemarkør (oransje, skiller seg fra den blå årsskalaen)
@@ -220,6 +222,11 @@ const st = {
   thresh: store.get('snosjanse.k.thresh', 10),
   emode: store.get('snosjanse.k.emode', 'day'),
 };
+// Bjorli hyttefelt kom til som standardsted i desember 2026; legges til én gang hos dem som har lagrede steder
+if (!store.get('snosjanse.k.bjorli', false)){
+  if (!locs.find(l => l.id === 'bjorli')){ locs.push({ ...DEFAULT_LOCS.find(l => l.id === 'bjorli') }); store.set('snosjanse.locs', locs); }
+  store.set('snosjanse.k.bjorli', true);
+}
 if (!locs.find(l => l.id === st.locId)) st.locId = locs[0].id;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -262,7 +269,7 @@ async function getJSON(u, onWait){
 }
 // Simulerte vintre fra klimamodellene lagres i nettleseren (endrer seg ikke).
 // Snødybden lagres som hele cm i Int16 (−1 = mangler), base64-kodet.
-const CACHE_V = 'snosjanse.k.v2|';   // v2: ny kalibrering av snømodellen, ERA5 justert lokalt
+const CACHE_V = 'snosjanse.k.v3|';   // v3: ERA5 flyttet til målt temperatur der det finnes lokal kalibrering
 function encSeasons(ss){
   const a = new Int16Array(ss.length * K.SEASON_DAYS);
   ss.forEach((s, k) => s.depth.forEach((v, i) => { a[k * K.SEASON_DAYS + i] = Number.isFinite(v) ? Math.round(v) : -1; }));
@@ -290,12 +297,20 @@ function saveStored(key, models){
     } catch(e2){}
   }
 }
+// Lokal kalibrering mot målt temperatur (klima-lokal.js): gjelder innen 500 m og 60 høydemeter fra stedet den er laget for.
+function localCal(loc){
+  for (const c of window.KlimaLokal || []){
+    const km = Math.hypot((loc.lat - c.lat) * 111.2, (loc.lon - c.lon) * 111.2 * Math.cos(c.lat * Math.PI / 180));
+    if (km <= 0.5 && loc.elev !== null && loc.elev !== undefined && loc.elev !== '' && Math.abs(loc.elev - c.elev) <= 60) return c;
+  }
+  return null;
+}
 const cache = {};
 async function loadLoc(loc, force, onProgress){
   const key = locKey(loc);
   if (!force && cache[key]) return cache[key];
   const end = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
-  const entry = { era: null, models: {}, eraErr: null, elevation: null, fromStore: false, off: null };
+  const entry = { era: null, models: {}, eraErr: null, elevation: null, fromStore: false, off: null, cal: localCal(loc) };
   let hist = null;
   const stored = force ? null : loadStored(key);
   const need = CLIM_MODELS.filter(m => !(stored && stored.models[m.id]));
@@ -310,7 +325,7 @@ async function loadLoc(loc, force, onProgress){
     getJSON(`${ERA_API}${baseQ(loc)}&start_date=${ERA_FROM}-09-01&end_date=${end}`, onWait)
       .then(j => { entry.era = K.parseDaily(j); entry.elevation = j.elevation; })
       .catch(e => { entry.eraErr = e.message; }).finally(tick),
-    getJSON(`${HIST_API}${baseQ(loc).replace(DAILY, 'temperature_2m_mean,temperature_2m_max,temperature_2m_min')}&start_date=${HIST_FROM}&end_date=${end}`, onWait)
+    entry.cal ? null : getJSON(`${HIST_API}${baseQ(loc).replace(DAILY, 'temperature_2m_mean,temperature_2m_max,temperature_2m_min')}&start_date=${HIST_FROM}&end_date=${end}`, onWait)
       .then(j => { hist = K.parseDaily(j); }).catch(() => {}),
     ...need.map(m =>
       getJSON(`${CLIM_API}${baseQ(loc)}&models=${m.id}&start_date=${CLIM_FROM}-09-01&end_date=${CLIM_TO}-12-31`, onWait)
@@ -319,8 +334,10 @@ async function loadLoc(loc, force, onProgress){
   ]);
   // simuler (litt om gangen, så siden ikke fryser)
   const pause = () => new Promise(r => setTimeout(r, 0));
-  // ERA5 justeres først mot den finmaskede analysen; klimamodellene korrigeres så mot justert ERA5
-  if (entry.era && hist){
+  // ERA5 justeres først: mot målt temperatur der stedet har lokal kalibrering, ellers mot den finmaskede analysen.
+  // Klimamodellene korrigeres så mot justert ERA5.
+  if (entry.era && entry.cal) entry.era = K.applyQM(entry.era, entry.cal.qm);
+  else if (entry.era && hist){
     const off = K.localOffsets(entry.era, hist, HIST_FROM, ERA_ADJ);
     if (off.n.some(n => n >= 45)){ entry.off = off; entry.era = K.applyOffsets(entry.era, off); }
   }
@@ -340,7 +357,7 @@ async function loadLoc(loc, force, onProgress){
       const r = entry.models[m.id];
       if (r && r.seasons && (r.corr || (stored && stored.models[m.id]))) keep[m.id] = (stored && stored.models[m.id]) || encSeasons(r.seasons);
     }
-    if (entry.off) saveStored(key, keep);   // lagres bare når ERA5 er justert, så lagrede vintre alltid bygger på samme grunnlag
+    if (entry.off || entry.cal) saveStored(key, keep);   // lagres bare når ERA5 er justert, så lagrede vintre alltid bygger på samme grunnlag
   }
   delete entry.era;
   cache[key] = entry;
@@ -448,7 +465,9 @@ function render(){
   const bad = CLIM_MODELS.filter(m => entry.models[m.id] && entry.models[m.id].error);
   const parts = [];
   const f1 = x => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1).replace('.', ',');
-  if (entry.eraSeasons) parts.push(`ERA5: ${entry.eraSeasons.length} vintre` + (entry.off
+  if (entry.eraSeasons) parts.push(`ERA5: ${entry.eraSeasons.length} vintre` + (entry.cal
+    ? ` (temperatur flyttet til målt temperatur: ${esc(entry.cal.kilde)}, ${entry.cal.dogn} døgn ${entry.cal.fra.slice(0, 4)}–${entry.cal.til.slice(0, 4)})`
+    : entry.off
     ? ` (temperatur justert ${f1((entry.off.T[11] + entry.off.T[0] + entry.off.T[1]) / 3)} °C desember–februar, ${f1((entry.off.T[2] + entry.off.T[3]) / 2)} °C mars–april)`
     : ' <span class="err">(ikke justert mot finmasket analyse, den lot seg ikke hente)</span>'));
   else parts.push(`<span class="err">ERA5 feilet (${esc(entry.eraErr || '')}), klimamodellene er derfor ikke ekstra biaskorrigert</span>`);

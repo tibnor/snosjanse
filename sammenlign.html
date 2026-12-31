@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snøsjanse – Bjorli mot Almåslia</title>
+<style>
+  :root{
+    --bg:#f4f7fa; --card:#fff; --ink:#14212e; --muted:#5b6b7b; --line:#dde4ea; --grid:#e6ebf0;
+    --accent:#1d5fa8; --accent-soft:#e3eefa;
+    --s1:#257de0; --s2:#f47230;            /* Bjorli (blå), Almåslia (oransje) */
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0f1720; --card:#16212d; --ink:#e6edf3; --muted:#93a4b5; --line:#263544; --grid:#223040; --accent:#6aa8ec; --accent-soft:#1b2f45;
+      --s1:#338ced; --s2:#e76624; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:18px 16px 6px;max-width:1000px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:13px}
+  main{max-width:1000px;margin:0 auto;padding:0 16px 40px}
+  .nav{display:flex;gap:14px;font-size:13px;margin-top:8px;flex-wrap:wrap}
+  .nav a{color:var(--accent);text-decoration:none}
+  .nav a.on{color:var(--ink);font-weight:600}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  h2{font-size:16px;margin:0 0 2px}
+  .note{font-size:13px;color:var(--muted);margin:0 0 8px}
+  .row{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;padding:6px 8px;cursor:pointer;white-space:nowrap}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .ctl{font-size:13px;color:var(--muted)}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+  .kpi .l{font-size:13px;color:var(--muted)}
+  .kpi .l b{color:var(--ink)}
+  .kpi .v{display:flex;gap:16px;margin-top:4px;font-variant-numeric:tabular-nums}
+  .kpi .v div{font-size:12px;color:var(--muted)}
+  .kpi .v span{display:block;font-size:26px;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:baseline}
+  .legend{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:6px 0 2px;align-items:center}
+  .legend svg{vertical-align:middle;margin-right:4px}
+  svg.chart{display:block;width:100%;overflow:visible}
+  svg text{font:12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:var(--muted)}
+  svg text.ink{fill:var(--ink)}
+  svg text.b{font-weight:600;fill:var(--ink)}
+  .wrap{position:relative}
+  .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.15);display:none;z-index:5;min-width:170px;font-variant-numeric:tabular-nums}
+  .tip b{display:block;margin-bottom:2px}
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;width:100%}
+  th,td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  thead th{font-weight:600;color:var(--muted);font-size:12px}
+  details summary{cursor:pointer;font-weight:600}
+  details ul{padding-left:18px;margin:8px 0}
+  details li{margin:5px 0;font-size:14px}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Bjorli hyttefelt mot Almåslia</h1>
+  <div class="sub">Sjanse for snø og temperatur julaften, i vinterferien og i påsken</div>
+  <nav class="nav"><a href="index.html">Prognose 35 døgn</a><a href="klima.html">Klima og påske</a><a href="sammenlign.html" class="on">Bjorli mot Almåslia</a></nav>
+</header>
+<main>
+  <div class="card">
+    <div class="row">
+      <span class="ctl">Snødybde</span>
+      <div class="seg" id="thr"></div>
+      <span class="ctl" id="meta"></span>
+    </div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="card">
+    <h2 id="h-snow"></h2>
+    <p class="note">Andel av dagene i høytiden med så mye snø på bakken. Punktet er alle klimamodellene samlet for vintrene 2021–2050. Streken viser spennet mellom de sju modellene.</p>
+    <div class="legend" id="leg-snow"></div>
+    <div class="wrap"><svg class="chart" id="c-snow"></svg><div class="tip" id="t-snow"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Temperatur (døgnmiddel)</h2>
+    <p class="note">Punktet er snittet for vintrene 2021–2050. Den tykke streken er spennet mellom modellenes snitt. Den tynne streken viser hvor 8 av 10 døgn havner (10–90 %).</p>
+    <div class="legend" id="leg-temp"></div>
+    <div class="wrap"><svg class="chart" id="c-temp"></svg><div class="tip" id="t-temp"></div></div>
+  </div>
+
+  <div class="card">
+    <h2 id="h-curve"></h2>
+    <p class="note">Andel vintre med så mye snø, dag for dag, 2021–2050. Båndet er spennet mellom modellene. Snødybde 10 eller 25 cm (følger valget øverst når det er ett av dem).</p>
+    <div class="legend" id="leg-curve"></div>
+    <div class="wrap"><svg class="chart" id="c-curve"></svg><div class="tip" id="t-curve"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Temperatur gjennom vinteren</h2>
+    <p class="note">Døgnmiddel, snitt over 7 døgn, 2021–2050. Båndet er spennet mellom modellene.</p>
+    <div class="legend" id="leg-tcurve"></div>
+    <div class="wrap"><svg class="chart" id="c-tcurve"></svg><div class="tip" id="t-tcurve"></div></div>
+  </div>
+
+  <div class="card">
+    <h2 id="h-easter"></h2>
+    <p class="note">Påsken flytter seg fem uker fra år til år, og det betyr mye i Almåslia. Sjansen gjelder palmesøndag–2. påskedag.</p>
+    <div class="scroll"><table id="tab-easter"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>Alle tallene</h2>
+    <div class="scroll"><table id="tab-all"></table></div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Slik er det regnet ut</summary>
+      <ul>
+        <li><b>Steder:</b> Bjorli hyttefelt er satt til 62,268° N, 8,190° Ø, 625 moh (midt i hyttebeltet). Almåslia er 62,396° N, 7,197° Ø, 389 moh.</li>
+        <li><b>Historisk vær:</b> ERA5 (ECMWF-reanalyse) fra 1980. ERA5 er for kald i Almåslia om vinteren (2,5 °C i snitt, 3,5 °C på tørre døgn), og 1–3 °C for kald i hyttefeltet på Bjorli fra februar til april. Temperaturen er derfor flyttet til målt temperatur: medianen av ti Netatmo-stasjoner hvert sted. Tillegget avhenger av måned, av om det er nedbør, og av hvor kaldt det er.</li>
+        <li><b>Klimamodeller:</b> sju CMIP6 HighResMIP-modeller (1990–2050, utslippsbanen SSP5-8.5 etter 2015), korrigert mot den justerte ERA5-serien for 1991–2020 slik at hver modell beholder sin egen oppvarming.</li>
+        <li><b>Snø:</b> den samme snømodellen som resten av Snøsjanse, kjørt vinter for vinter fra bar mark 1. september. Kontrollert mot målt snødybde på Bjorli målestasjon (16 vintre: 50 cm i snitt mot 54 cm målt) og tre stasjoner på Sunnmøre (28 mot 39 cm).</li>
+        <li><b>Spennet mellom modellene</b> er laveste og høyeste verdi blant de sju modellene. Hver modell har bare 30 vintre, så noe av spennet er tilfeldig variasjon og ikke uenighet om klimaet.</li>
+        <li><b>Svakheter:</b> Netatmo-stasjoner kan vise litt for høy temperatur (husvegg, sol). Snøen i Almåslia er trolig noe undervurdert, fordi modellen ga for lite snø på stasjonene på Sunnmøre når temperaturen var riktig. Nedbøren er fra ERA5 (ca. 30 km) og er ikke justert lokalt. Tallene gjelder åpent terreng uten snøfokk og brøyting.</li>
+        <li>Mer om metoden: <a href="https://github.com/tibnor/snosjanse/blob/main/SNOMODELL.md">SNOMODELL.md</a>, del 10. Data: ECMWF ERA5 og CMIP6 via <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), Netatmo, MET (Frost).</li>
+      </ul>
+    </details>
+  </div>
+</main>
+<script src="sammenlign-data.js"></script>
+<script>
+'use strict';
+const D = window.Sammenlign;
+const $ = id => document.getElementById(id);
+const MONTHS = ['jan','feb','mar','apr','mai','jun','jul','aug','sep','okt','nov','des'];
+const SITES = ['bjorli', 'almaslia'].map(id => D.sites.find(s => s.id === id));
+const COL = ['var(--s1)', 'var(--s2)'];
+const EV = D.events.filter(e => !e.single);
+const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+let ti = D.thr.indexOf(store.get('snosjanse.s.thr', 10)); if (ti < 0) ti = D.thr.indexOf(10);
+const pc = p => p == null ? '–' : (p > 0 && p < 0.005 ? '<1' : p < 1 && p > 0.995 ? '>99' : Math.round(p * 100)) + ' %';
+const gr = v => v == null ? '–' : (v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ',') + ' °C';
+const cm = v => v == null ? '–' : Math.round(v) + ' cm';
+const el = (tag, attrs, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const spread = (site, ev, f) => { const v = site.models.map(m => f(m.fut.ev[ev])).filter(x => x != null); return [Math.min(...v), Math.max(...v)]; };
+
+function frame(svg, H){ const W = Math.max(300, svg.clientWidth || 600); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.innerHTML = ''; return W; }
+function showTip(tip, wrap, x, y, html){
+  tip.innerHTML = html; tip.style.display = 'block';
+  const w = tip.offsetWidth, W = wrap.clientWidth;
+  tip.style.left = Math.max(0, Math.min(W - w, x + 12)) + 'px'; tip.style.top = (y + 12) + 'px';
+}
+
+// ---- rader: én rad per høytid og sted, punkt + spenn ----
+function rowsChart(svgId, tipId, o){
+  const svg = $(svgId), tip = $(tipId), wrap = svg.parentNode;
+  const RH = 26, GH = 24, H = 8 + EV.length * (GH + 2 * RH + 8) + 26;
+  const W = frame(svg, H), L = W < 520 ? 104 : 132, R = 58;
+  const x = v => L + (v - o.min) / (o.max - o.min) * (W - L - R);
+  for (const t of o.ticks){
+    svg.append(el('line', { x1: x(t), x2: x(t), y1: 4, y2: H - 22, stroke: 'var(--grid)', 'stroke-width': t === 0 && o.zero ? 1.5 : 1 }));
+    svg.append(el('text', { x: x(t), y: H - 6, 'text-anchor': 'middle' }, o.tick(t)));
+  }
+  let y = 8;
+  EV.forEach(ev => {
+    svg.append(el('text', { x: 0, y: y + 15, class: 'b' }, ev.name));
+    svg.append(el('text', { x: L, y: y + 15 }, W < 520 ? '' : ev.sub.replace(', de ti påskene 2027–2036', '')));
+    y += GH;
+    SITES.forEach((s, k) => {
+      const r = o.row(s, ev.id), cy = y + RH / 2;
+      svg.append(el('text', { x: 0, y: cy + 4, class: 'ink' }, s.name.replace(' hyttefelt', '')));
+      if (r.thin) svg.append(el('line', { x1: x(Math.max(o.min, r.thin[0])), x2: x(Math.min(o.max, r.thin[1])), y1: cy, y2: cy, stroke: COL[k], 'stroke-width': 2, opacity: .45, 'stroke-linecap': 'round' }));
+      svg.append(el('line', { x1: x(r.lo), x2: x(r.hi), y1: cy, y2: cy, stroke: COL[k], 'stroke-width': 7, opacity: r.thin ? .75 : .45, 'stroke-linecap': 'round' }));
+      if (r.ref != null){ const rx = x(r.ref); svg.append(el('path', { d: `M${rx} ${cy - 7} L${rx + 5} ${cy} L${rx} ${cy + 7} L${rx - 5} ${cy} Z`, fill: 'var(--card)', stroke: 'var(--muted)', 'stroke-width': 1.5 })); }
+      svg.append(el('circle', { cx: x(r.mid), cy, r: 6, fill: COL[k], stroke: 'var(--card)', 'stroke-width': 2 }));
+      svg.append(el('text', { x: W - R + 8, y: cy + 4, class: 'b' }, o.fmt(r.mid)));
+      const hit = el('rect', { x: 0, y, width: W, height: RH, fill: 'transparent' });
+      const show = e => { const b = wrap.getBoundingClientRect(); showTip(tip, wrap, (e.touches ? e.touches[0].clientX : e.clientX) - b.left, cy, `<b>${ev.name}, ${s.name}</b>${r.tip}`); };
+      hit.addEventListener('mousemove', show); hit.addEventListener('touchstart', show, { passive: true });
+      hit.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+      svg.append(hit);
+      y += RH;
+    });
+    y += 8;
+  });
+}
+function legend(id, items){
+  $(id).innerHTML = SITES.map((s, k) => `<span><span class="dot" style="background:${COL[k]}"></span>${s.name} (${Math.round(s.elev)} moh)</span>`).join('') + items.join('');
+}
+const LEG_DOT = '<span><svg width="22" height="12"><line x1="2" x2="20" y1="6" y2="6" stroke="currentColor" stroke-width="6" opacity=".45" stroke-linecap="round"/><circle cx="11" cy="6" r="4.5" fill="currentColor"/></svg>modellene samlet og spennet mellom dem, 2021–2050</span>';
+const LEG_REF = '<span><svg width="14" height="14"><path d="M7 1 L12 7 L7 13 L2 7 Z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>historisk vær 1991–2020</span>';
+const LEG_THIN = '<span><svg width="22" height="12"><line x1="2" x2="20" y1="6" y2="6" stroke="currentColor" stroke-width="2" opacity=".5"/></svg>8 av 10 døgn</span>';
+
+function renderSnow(){
+  const t = D.thr[ti];
+  $('h-snow').textContent = `Sjanse for minst ${t} cm snø`;
+  legend('leg-snow', [LEG_DOT, LEG_REF]);
+  rowsChart('c-snow', 't-snow', { min: 0, max: 1, ticks: [0, .25, .5, .75, 1], tick: v => Math.round(v * 100) + ' %', fmt: pc,
+    row: (s, ev) => { const [lo, hi] = spread(s, ev, e => e.p[ti]), f = s.fut.ev[ev], h = s.era.ev[ev];
+      return { lo, hi, mid: f.p[ti], ref: h.p[ti], tip: `Modeller 2021–2050: ${pc(f.p[ti])}<br>Spenn mellom modellene: ${pc(lo)}–${pc(hi)}<br>Historisk vær 1991–2020: ${pc(h.p[ti])}<br>Siste ti vintre: ${pc(s.eraNy.ev[ev].p[ti])}<br>Vanlig snødybde 2021–2050: ${cm(f.d50)} (${cm(f.d10)}–${cm(f.d90)})` }; } });
+}
+function renderTemp(){
+  legend('leg-temp', [LEG_DOT, LEG_THIN, LEG_REF]);
+  let lo = 0, hi = 0; for (const s of SITES) for (const e of EV){ lo = Math.min(lo, s.fut.ev[e.id].t10); hi = Math.max(hi, s.fut.ev[e.id].t90); }
+  lo = Math.floor(lo / 5) * 5; hi = Math.ceil(hi / 5) * 5; const ticks = []; for (let v = lo; v <= hi; v += 5) ticks.push(v);
+  rowsChart('c-temp', 't-temp', { min: lo, max: hi, ticks, zero: true, tick: v => (v < 0 ? '−' : '') + Math.abs(v) + '°', fmt: gr,
+    row: (s, ev) => { const [a, b] = spread(s, ev, e => e.t), f = s.fut.ev[ev], h = s.era.ev[ev];
+      return { lo: a, hi: b, mid: f.t, ref: h.t, thin: [f.t10, f.t90], tip: `Snitt 2021–2050: ${gr(f.t)}<br>Spenn mellom modellene: ${gr(a)} til ${gr(b)}<br>8 av 10 døgn: ${gr(f.t10)} til ${gr(f.t90)}<br>Døgnets høyeste, snitt: ${gr(f.tx)}<br>Døgn med plussgrader i snitt: ${pc(f.mild)}<br>Historisk vær 1991–2020: ${gr(h.t)}<br>Siste ti vintre: ${gr(s.eraNy.ev[ev].t)}` }; } });
+}
+
+// ---- kurver gjennom vinteren ----
+const N = SITES[0].fut.curve.t.length;
+const dayDate = i => { const t = new Date(Date.UTC(2021, 8, 1) + (D.d0 + i) * 864e5); return `${t.getUTCDate()}. ${MONTHS[t.getUTCMonth()]}`; };
+const dayIdx = (m, d) => Math.round((Date.UTC(m >= 9 ? 2021 : 2022, m - 1, d) - Date.UTC(2021, 8, 1)) / 864e5) - D.d0;
+function curveChart(svgId, tipId, key, o){
+  const svg = $(svgId), tip = $(tipId), wrap = svg.parentNode, H = 280, W = frame(svg, H), L = 38, R = 10, T = 22, B = 24;
+  const x = i => L + i / (N - 1) * (W - L - R), y = v => T + (o.max - v) / (o.max - o.min) * (H - T - B);
+  for (const t of o.ticks){ svg.append(el('line', { x1: L, x2: W - R, y1: y(t), y2: y(t), stroke: 'var(--grid)', 'stroke-width': t === 0 && o.zero ? 1.5 : 1 })); svg.append(el('text', { x: L - 6, y: y(t) + 4, 'text-anchor': 'end' }, o.tick(t))); }
+  for (const m of [10, 11, 12, 1, 2, 3, 4, 5]){ const i = dayIdx(m, 1); svg.append(el('line', { x1: x(i), x2: x(i), y1: H - B, y2: H - B + 4, stroke: 'var(--line)' })); svg.append(el('text', { x: x(i + 15), y: H - 6, 'text-anchor': 'middle' }, MONTHS[m - 1])); }
+  // høytidene
+  const e0 = dayIdx(3, 15), e1 = dayIdx(4, 26);     // palmesøndag tidligst 15.3., 2. påskedag senest 26.4.
+  svg.append(el('rect', { x: x(e0), y: T, width: x(e1) - x(e0), height: H - T - B, fill: 'var(--muted)', opacity: .09 }));
+  svg.append(el('text', { x: (x(e0) + x(e1)) / 2, y: 13, 'text-anchor': 'middle' }, 'påske'));
+  const v0 = dayIdx(2, 18), v1 = dayIdx(2, 24);
+  svg.append(el('rect', { x: x(v0), y: T, width: x(v1) - x(v0), height: H - T - B, fill: 'var(--muted)', opacity: .09 }));
+  svg.append(el('text', { x: (x(v0) + x(v1)) / 2, y: 13, 'text-anchor': 'middle' }, 'uke 8'));
+  const j = dayIdx(12, 24); svg.append(el('line', { x1: x(j), x2: x(j), y1: T, y2: H - B, stroke: 'var(--muted)', 'stroke-dasharray': '2 3' }));
+  svg.append(el('text', { x: x(j), y: 13, 'text-anchor': 'middle' }, 'jul'));
+  const series = SITES.map(s => { const lo = [], hi = []; for (let i = 0; i < N; i++){ const v = s.models.map(m => m.fut.curve[key][i]).filter(a => a != null); lo.push(Math.min(...v)); hi.push(Math.max(...v)); } return { s, lo, hi, mid: s.fut.curve[key], ref: s.era.curve[key] }; });
+  series.forEach((r, k) => {
+    let d = ''; for (let i = 0; i < N; i++) d += (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(r.hi[i]).toFixed(1);
+    for (let i = N - 1; i >= 0; i--) d += 'L' + x(i).toFixed(1) + ' ' + y(r.lo[i]).toFixed(1);
+    svg.append(el('path', { d: d + 'Z', fill: COL[k], opacity: .18 }));
+  });
+  series.forEach((r, k) => {
+    svg.append(el('path', { d: r.mid.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(''), fill: 'none', stroke: COL[k], 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+  });
+  const cross = el('line', { y1: T, y2: H - B, stroke: 'var(--muted)', 'stroke-width': 1, visibility: 'hidden' }); svg.append(cross);
+  const dots = series.map((r, k) => { const c = el('circle', { r: 4.5, fill: COL[k], stroke: 'var(--card)', 'stroke-width': 2, visibility: 'hidden' }); svg.append(c); return c; });
+  const hit = el('rect', { x: L, y: T, width: W - L - R, height: H - T - B, fill: 'transparent' }); svg.append(hit);
+  const move = e => {
+    const b = svg.getBoundingClientRect(), px = ((e.touches ? e.touches[0].clientX : e.clientX) - b.left) * (W / b.width);
+    const i = Math.max(0, Math.min(N - 1, Math.round((px - L) / (W - L - R) * (N - 1))));
+    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible');
+    series.forEach((r, k) => { dots[k].setAttribute('cx', x(i)); dots[k].setAttribute('cy', y(r.mid[i])); dots[k].setAttribute('visibility', 'visible'); });
+    showTip(tip, wrap, x(i) * (b.width / W), T, `<b>${dayDate(i)}</b>` + series.map((r, k) => `<span class="dot" style="background:${COL[k]}"></span>${r.s.name.replace(' hyttefelt', '')}: <b style="display:inline">${o.fmt(r.mid[i])}</b> (${o.fmt(r.lo[i])} – ${o.fmt(r.hi[i])}), 1991–2020: ${o.fmt(r.ref[i])}`).join('<br>'));
+  };
+  hit.addEventListener('mousemove', move); hit.addEventListener('touchstart', move, { passive: true }); hit.addEventListener('touchmove', move, { passive: true });
+  hit.addEventListener('mouseleave', () => { tip.style.display = 'none'; cross.setAttribute('visibility', 'hidden'); dots.forEach(c => c.setAttribute('visibility', 'hidden')); });
+}
+function renderCurves(){
+  const t = D.thr[ti] === 25 ? 25 : 10;
+  $('h-curve').textContent = `Sjanse for minst ${t} cm snø gjennom vinteren`;
+  legend('leg-curve', []); legend('leg-tcurve', []);
+  curveChart('c-curve', 't-curve', 'p' + t, { min: 0, max: 1, ticks: [0, .25, .5, .75, 1], tick: v => Math.round(v * 100) + ' %', fmt: pc });
+  let lo = 0, hi = 0; for (const s of SITES) for (const m of s.models) for (const v of m.fut.curve.t){ lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  lo = Math.floor(lo / 5) * 5; hi = Math.ceil(hi / 5) * 5; const ticks = []; for (let v = lo; v <= hi; v += 5) ticks.push(v);
+  curveChart('c-tcurve', 't-tcurve', 't', { min: lo, max: hi, ticks, zero: true, tick: v => (v < 0 ? '−' : '') + Math.abs(v) + '°', fmt: gr });
+}
+
+// ---- tall ----
+function renderKpis(){
+  const t = D.thr[ti];
+  $('kpis').innerHTML = EV.map(e => `<div class="kpi"><div class="l"><b>${e.name}</b> · minst ${t} cm snø</div><div class="v">` +
+    SITES.map((s, k) => `<div><span>${pc(s.fut.ev[e.id].p[ti])}</span><span class="dot" style="background:${COL[k]};width:8px;height:8px;display:inline-block"></span>${s.name.replace(' hyttefelt', '')}, ${gr(s.fut.ev[e.id].t)}</div>`).join('') + '</div></div>').join('');
+}
+function renderTables(){
+  const t = D.thr[ti], P = D.events.filter(e => e.single);
+  $('h-easter').textContent = `De ti neste påskene: sjanse for minst ${t} cm snø`;
+  $('tab-easter').innerHTML = `<thead><tr><th>Påskedag</th>${SITES.map(s => `<th>${s.name.replace(' hyttefelt', '')}</th><th>temp.</th>`).join('')}</tr></thead><tbody>` +
+    P.map(e => `<tr><td>${+e.easter.slice(8)}. ${MONTHS[+e.easter.slice(5, 7) - 1]} ${e.easter.slice(0, 4)}</td>${SITES.map(s => `<td>${pc(s.fut.ev[e.id].p[ti])}</td><td>${gr(s.fut.ev[e.id].t)}</td>`).join('')}</tr>`).join('') + '</tbody>';
+  const rows = [];
+  for (const e of EV) SITES.forEach(s => {
+    const f = s.fut.ev[e.id], h = s.era.ev[e.id], n = s.eraNy.ev[e.id], sp = spread(s, e.id, x => x.p[ti]), st = spread(s, e.id, x => x.t);
+    rows.push(`<tr><td>${e.name}, ${s.name.replace(' hyttefelt', '')}</td><td>${pc(f.p[ti])}</td><td>${pc(sp[0])}–${pc(sp[1])}</td><td>${pc(h.p[ti])}</td><td>${pc(n.p[ti])}</td><td>${cm(f.d50)}</td><td>${gr(f.t)}</td><td>${gr(st[0])} til ${gr(st[1])}</td><td>${gr(h.t)}</td><td>${gr(n.t)}</td></tr>`);
+  });
+  $('tab-all').innerHTML = `<thead><tr><th></th><th>≥ ${t} cm, 2021–2050</th><th>spenn modeller</th><th>1991–2020</th><th>siste ti vintre</th><th>vanlig snødybde</th><th>temp. 2021–2050</th><th>spenn modeller</th><th>1991–2020</th><th>siste ti vintre</th></tr></thead><tbody>${rows.join('')}</tbody>`;
+}
+function renderThr(){
+  $('thr').innerHTML = D.thr.map((v, i) => `<button class="${i === ti ? 'on' : ''}" data-i="${i}">≥ ${v} cm</button>`).join('');
+  $('thr').querySelectorAll('button').forEach(b => b.onclick = () => { ti = +b.dataset.i; store.set('snosjanse.s.thr', D.thr[ti]); render(); });
+  $('meta').textContent = `${D.models.length} klimamodeller · beregnet ${D.laget}`;
+}
+function render(){ renderThr(); renderKpis(); renderSnow(); renderTemp(); renderCurves(); renderTables(); }
+render();
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+</script>
+</body>
+</html>

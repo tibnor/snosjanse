@@ -196,5 +196,87 @@ function applyOffsets(era, off){
   return { ...era, T: f('T'), Tx: f('Tx'), Tn: f('Tn') };
 }
 
-G.Klima = { easter, seasonIdx, idxDate, SEASON_DAYS, parseDaily, biasCorrection, applyCorrection, simulateSeasons, easterDepth, localOffsets, applyOffsets };
+// Samme justering, men for nedbørsdøgn og tørre døgn hver for seg. ERA5s avvik i dalene er lite når det er
+// nedbør (godt blandet luft) og stort på klare, kalde døgn. Én felles verdi per måned gir da enten for kald
+// vinter (liten verdi) eller for lite snø (stor verdi). `wetMm` er nedbøren i ERA5 (mm/døgn) som skiller
+// de to gruppene, slik at den samme inndelingen kan brukes på hele ERA5-serien. Grupper med under 20 felles
+// døgn i en måned bruker verdien for alle døgn i måneden. Se SNOMODELL.md del 10.
+function wetDryOffsets(era, ref, from, wetMm = 1, shareWet = 1, shareDry = 1){
+  const pos = new Map(ref.time.map((t, i) => [t, i])), out = { wetMm, n: [] };
+  for (const k of ['T', 'Tx', 'Tn']){
+    const s = [0, 1, 2].map(() => new Array(12).fill(0)), n = [0, 1, 2].map(() => new Array(12).fill(0));
+    for (let i = 0; i < era.time.length; i++){
+      const t = era.time[i]; if (t < from) continue;
+      const j = pos.get(t), a = era[k][i], b = j == null ? null : ref[k][j];
+      if (a == null || b == null) continue;
+      const m = monthOf(t), g = (era.P[i] ?? 0) >= wetMm ? 0 : 1;
+      s[g][m] += b - a; n[g][m]++; s[2][m] += b - a; n[2][m]++;
+    }
+    const cl = v => Math.max(-6, Math.min(6, v));
+    out[k] = [0, 1].map(g => s[g].map((v, m) => {
+      const sh = g === 0 ? shareWet : shareDry;
+      if (n[g][m] >= 20) return sh * cl(v / n[g][m]);
+      if (n[2][m] >= 45) return sh * cl(s[2][m] / n[2][m]);
+      return k === 'T' ? 0 : out.T[g][m];          // maks/min mangler i referansen: flyttes som middelet
+    }));
+    if (k === 'T') out.n = n[2];
+  }
+  return out;
+}
+function applyWetDry(era, off){
+  const f = k => era[k].map((v, i) => v == null ? v : v + off[k][(era.P[i] ?? 0) >= off.wetMm ? 0 : 1][monthOf(era.time[i])]);
+  return { ...era, T: f('T'), Tx: f('Tx'), Tn: f('Tn') };
+}
+
+// Kvantiljustering av ERA5 mot en lokal referanse (målt temperatur eller finmasket analyse), for nedbørsdøgn
+// og tørre døgn hver for seg og per kalendermåned (med nabomånedene, for å få nok døgn). Avviket til ERA5
+// avhenger både av været og av temperaturen: i kalde snøvær kan ERA5 treffe, mens den er for kald i mildvær
+// og på klare døgn. Et fast tillegg gjør da snøvær til regn. Her får hver ERA5-temperatur tillegget som
+// flytter den til samme kvantil i referansen (11 kvantiler, 5–95 %, lineært mellom, flatt utenfor).
+// Maks og min flyttes like mye som middelet. Se SNOMODELL.md del 10.
+const QM_Q = [0.05, 0.14, 0.23, 0.32, 0.41, 0.5, 0.59, 0.68, 0.77, 0.86, 0.95];
+function qmOffsets(era, ref, from, wetMm = 1, share = 1){
+  const pos = new Map(ref.time.map((t, i) => [t, i]));
+  const pairs = [0, 1].map(() => Array.from({ length: 12 }, () => []));       // [gruppe][måned] → [era, ref]
+  for (let i = 0; i < era.time.length; i++){
+    const t = era.time[i]; if (t < from) continue;
+    const j = pos.get(t), a = era.T[i], b = j == null ? null : ref.T[j];
+    if (a == null || b == null) continue;
+    pairs[(era.P[i] ?? 0) >= wetMm ? 0 : 1][monthOf(t)].push([a, b]);
+  }
+  const out = { wetMm, tab: [[], []], n: [] };
+  for (let m = 0; m < 12; m++){
+    out.n[m] = pairs[0][m].length + pairs[1][m].length;
+    for (const g of [0, 1]){
+      let pp = [...pairs[g][(m + 11) % 12], ...pairs[g][m], ...pairs[g][(m + 1) % 12]];
+      if (pp.length < 40) pp = pp.concat(...[0, 1].map(h => [(m + 11) % 12, m, (m + 1) % 12].flatMap(k => h === g ? [] : pairs[h][k])));   // for få: begge gruppene
+      if (pp.length < 40){ out.tab[g][m] = null; continue; }
+      const e = pp.map(p => p[0]).sort((x, y) => x - y), r = pp.map(p => p[1]).sort((x, y) => x - y);
+      const x = QM_Q.map(q => quantile(e, q)), d = QM_Q.map((q, k) => share * Math.max(-8, Math.min(8, quantile(r, q) - x[k])));
+      out.tab[g][m] = { x, d };
+    }
+  }
+  return out;
+}
+function qmDelta(tb, v){
+  if (!tb) return 0;
+  const { x, d } = tb, n = x.length - 1;
+  if (v <= x[0]) return d[0];
+  if (v >= x[n]) return d[n];
+  let k = 0; while (v > x[k + 1]) k++;
+  const w = x[k + 1] > x[k] ? (v - x[k]) / (x[k + 1] - x[k]) : 0;
+  return d[k] * (1 - w) + d[k + 1] * w;
+}
+function applyQM(era, off){
+  const o = { ...era, T: [], Tx: [], Tn: [] };
+  for (let i = 0; i < era.time.length; i++){
+    const t = era.T[i], d = t == null ? 0 : qmDelta(off.tab[(era.P[i] ?? 0) >= off.wetMm ? 0 : 1][monthOf(era.time[i])], t);
+    o.T.push(t == null ? null : t + d);
+    o.Tx.push(era.Tx[i] == null ? null : era.Tx[i] + d);
+    o.Tn.push(era.Tn[i] == null ? null : era.Tn[i] + d);
+  }
+  return o;
+}
+
+G.Klima = { wetDryOffsets, applyWetDry, qmOffsets, applyQM, easter, seasonIdx, idxDate, SEASON_DAYS, parseDaily, biasCorrection, applyCorrection, simulateSeasons, easterDepth, localOffsets, applyOffsets };
 })(typeof window !== 'undefined' ? window : globalThis);
