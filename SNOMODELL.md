@@ -357,6 +357,8 @@ Almåslia 31. desember 2026, fra 7 cm snø. Median snødybde, SEAS5 / tidligere 
 
 På Bogneset (uten lokal kalibrering) er justeringen +0,7 °C i desember–februar, og utsikten er nesten uendret.
 
+**4. Høytidene i langtidsutsikten, og Bjorli hyttefelt på prognosesiden.** Vinterferien (uke 8) og påsken (palmesøndag–2. påskedag) i inneværende sesong er skravert i grafen og har egne rader øverst i tabellen: median snødybde og andel av døgnene i perioden med minst 10, 30, 50 og 100 cm, for SEAS5 og for tidligere vintre. Bjorli hyttefelt (625 moh) er standardsted på prognosesiden. Langtidsutsikten der bruker kvantiltabellen mot målt temperatur fra del 10. De korte prognosene får det lokale tillegget fra del 7, som regnes ut på nytt for hvert sted fra de siste 21 døgnene mot analysen (analysen ligger 0,1 °C fra målt temperatur i hyttefeltet).
+
 ## Kjente begrensninger
 
 * Nedbøren er ikke høydejustert: bare temperaturen nedskaleres. Orografisk forsterkning mangler, så nedbøren er trolig for lav høyt til fjells.
